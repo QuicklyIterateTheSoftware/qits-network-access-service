@@ -26,7 +26,7 @@ routes: /network-access
 #   - a joined remote node's `qits-node-tunnel` helper update, the system runner's periodic re-check
 #     of `GET /network-access/api/nodes/qits-node-tunnel` (`NodeTunnelUpdate`, qits-2385);
 #   - the qits CLI, never directly — through the network-access companion
-#     (qits-platform-access-monorepo, qits-2745).
+#     (qits-platform-access-monorepo, qits-2740).
 # qits-edge-private calls none of these doors: it only CONSUMES `PeerRegistered` / `PeerRevoked` off
 # qits-events to keep wg0 current. HostRecords writes the public name, network-access.qits.<domain>,
 # as an `A` record to the tunnel address.

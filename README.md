@@ -20,97 +20,47 @@ at `/`, the API under `/network-access/api`. Epic qits-1977; the design pages ar
 
 ## Why it is private
 
-PRIVATE since qits-2740 (umbrella qits-2737; Firefox mixed hosts, qits-2736): `.config/qits/deployments.yml`
-now carries `exposure: private`. Owner ruling 2026-11-28 reverses the earlier ruling that this
-service must survive a private-edge fault — the reason it used to be the one deployment kept public.
-Until qits-2749 (onboarding) ships, a device or a node with no tunnel yet joins by hand over SSH
-instead; see "Joining by hand" below. Every door still takes a bearer; there is no anonymous door
-(`/network-access/q/health` is the platform's own).
+`exposure: private` in `.config/qits/deployments.yml` since qits-2740 (umbrella qits-2737; Firefox
+breaks on mixed public and private hosts, qits-2736). The owner reversed the earlier ruling that this
+service must survive a private-edge fault (2026-11-28): until qits-2749 (onboarding) ships, a device
+or a node with no tunnel yet joins by hand, below. Every door still takes a bearer; there is no
+anonymous door (`/network-access/q/health` is the platform's own).
 
 ## Joining by hand
 
-For a device or a node with no tunnel at all yet — the gap qits-2749 (onboarding) is meant to
-close. Until then:
+For a device or a node with no tunnel yet, until qits-2749 replaces this path:
 
-1. SSH to the platform server.
-
-2. Publish this service on the server's own loopback with a throwaway container on the attachable
-   `qits-private` overlay:
+1. SSH to the platform server, and publish this service on the server's loopback with a throwaway
+   container on the attachable `qits-private` overlay (`<env>` is `dev` on this estate; the
+   service listens on Quarkus' default 8080):
 
        docker run --rm -d --name na-join --network qits-private -p 127.0.0.1:18080:8080 \
          alpine/socat TCP-LISTEN:8080,fork,reuseaddr TCP:<env>-qits-network-access:8080
 
-   `<env>` is the environment — `dev` on this estate, so the wire alias is
-   `dev-qits-network-access`. The target port, `8080`, is Quarkus' plain default: there is no
-   `quarkus.http.port` in `service/src/main/resources/application.properties` (checked — the file
-   sets `quarkus.http.non-application-root-path` and nothing that moves the listener), so the
-   service answers there.
+2. On the joining machine, forward that port: `ssh -N -L 18080:127.0.0.1:18080 <server>`.
 
-3. From the joining machine, over SSH to the same server:
+3. A **workstation** runs `qits network-access up --network-access-url http://127.0.0.1:18080`
+   (or sets `QITS_NETWORK_ACCESS_URL`); the CLI takes an `http` URL as given.
 
-       ssh -N -L 18080:127.0.0.1:18080 <server>
+   A **node** runs the helper's join itself, since the rendered install line carries the public
+   `https` URL (qits-runner-javalib's `InstallScript` renders nothing else):
 
-   Then, for a **workstation**:
+       curl -fsSL -H "Authorization: Bearer $TOKEN" -o /usr/local/bin/qits-node-tunnel \
+         http://127.0.0.1:18080/network-access/api/nodes/qits-node-tunnel
+       chmod 0755 /usr/local/bin/qits-node-tunnel
+       QITS_SYSTEM_RUNNER_REGISTRATION_TOKEN="$TOKEN" qits-node-tunnel join \
+         --url http://127.0.0.1:18080/network-access --target <target id> --name <name>
 
-       qits network-access up --network-access-url http://127.0.0.1:18080
+   `$TOKEN` is the target's registration token; the helper accepts `http` (`joinURL` in
+   `access-client/cmd/qits-node-tunnel/join.go`).
 
-   (or `QITS_NETWORK_ACCESS_URL=http://127.0.0.1:18080`). `PlatformUrls.resolve`
-   (qits-platform-access-monorepo) puts no scheme check on `--network-access-url` or
-   `QITS_NETWORK_ACCESS_URL` at all — it only trims the value — so the loopback `http://` URL is
-   taken exactly as given.
+4. Once the tunnel is up (`qits network-access status`, or `systemctl status qits-node-tunnel`),
+   `docker rm -f na-join` on the server. From then on every call goes through the tunnel.
 
-   For a **node**, the rendered install line will not take this URL unedited: the install script
-   is rendered server-side by qits-system from qits-runner-javalib's template
-   (`runner-install.sh.tmpl`'s `{{NETWORK_ACCESS_URL}}`), and the Java that fills it
-   (`InstallScript.NETWORK_ACCESS_URL` in qits-runner-javalib) refuses to render the placeholder at
-   all unless the value is `https://…` — the rendered *shell script* itself has no such check,
-   only a charset belt (`require()`). Two honest ways around that:
-
-   - download the install line as usual, then edit the downloaded script's filled-in
-     `url='https://network-access…'` line to `url='http://127.0.0.1:18080'` before piping it into
-     `sh` — nothing past that point in the script cares which scheme it is;
-   - or skip the install script's own `join_network` and run the node helper's join directly:
-
-         curl -fsSL -H "Authorization: Bearer $QITS_SYSTEM_RUNNER_REGISTRATION_TOKEN" \
-           http://127.0.0.1:18080/network-access/api/nodes/qits-node-tunnel \
-           -o /usr/local/bin/qits-node-tunnel
-         chmod 0755 /usr/local/bin/qits-node-tunnel
-         QITS_SYSTEM_RUNNER_REGISTRATION_TOKEN=<token> \
-           qits-node-tunnel join --url http://127.0.0.1:18080/network-access \
-           --target <target id> --name <name>
-
-     The Go helper's own flag parsing (`joinURL` in `access-client/cmd/qits-node-tunnel/join.go`)
-     refuses only a `--url` whose scheme is neither `https` nor `http`, so
-     `http://127.0.0.1:18080/network-access` is accepted outright — no edit needed there.
-
-4. Once the tunnel is up (`qits network-access status` for a workstation, `systemctl status
-   qits-node-tunnel` for a node), remove the throwaway container on the server:
-
-       docker rm -f na-join
-
-From then on the companion-based CLI, or the node helper's own `qits-node-tunnel up`, reaches
-network-access through the real tunnel like every other caller; this loopback detour is only for
-the one call that stands the tunnel up in the first place. qits-2749 is expected to replace this
-whole path with something that does not need an operator at an SSH prompt.
-
-**If the companion's image registry is also private by the time you read this** (raised in
-qits-2747's refinement): `qits network-access up` always runs `docker pull` for the companion
-image — `NetworkAccessCommand.UpCommand.execute` builds `pullArgv` from `DockerArgv.pull` and calls
-`docker.run(pullArgv, ...)` unconditionally, with no check for the image already sitting in the
-local docker — so a workstation that has never pulled
-`registry.qits.<domain>/qits/qits-network-access:<version>` cannot finish `up` while that registry
-is unreachable, even after loading the image by hand:
-
-    curl -H "Authorization: Bearer <token>" http://127.0.0.1:18080/network-access/api/companion   # image, version
-    ssh <server> docker save registry.qits.<domain>/qits/qits-network-access:<version> | docker load
-
-This gets the image into the workstation's own docker, but it does **not** by itself make `up`
-succeed: its pull is unconditional, so it still dials the registry and still fails while that host
-is unreachable. It only helps once the registry's own host is reachable too — a second loopback
-forward of the same shape as steps 2–3 above — or once a later ticket (tracked against qits-2747)
-teaches `up` to skip the pull for an image already present. A node's install line needs the runner
-image the same way while the registry is private; qits-2747 is expected to change the install line
-itself to wait for the tunnel and point at this section.
+While the registry is private as well (qits-2747), `up` cannot pull the companion image either, and
+it pulls even when the image is present (`NetworkAccessCommand`). Loading the image with
+`ssh <server> docker save <image> | docker load` therefore needs that pull to become conditional
+first; qits-2747 and qits-2810 own that.
 
 ## The page
 
