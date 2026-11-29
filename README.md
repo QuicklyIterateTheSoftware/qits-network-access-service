@@ -42,8 +42,14 @@ For a device or a node with no tunnel yet, until qits-2749 replaces this path:
 3. A **workstation** runs `qits network-access up --network-access-url http://127.0.0.1:18080`
    (or sets `QITS_NETWORK_ACCESS_URL`); the CLI takes an `http` URL as given.
 
-   A **node** runs the helper's join itself, since the rendered install line carries the public
-   `https` URL (qits-runner-javalib's `InstallScript` renders nothing else):
+   A **node** follows qits-system-service's README
+   ["Installing a target without a tunnel"](https://github.com/QuicklyIterateTheSoftware/qits-system-service#installing-a-target-without-a-tunnel):
+   its install line also needs `install.sh` from qits-system, so it forwards the overlay edge
+   (`target-join`), which serves both names with the real certificate, instead of `na-join`.
+
+   If only the join failed (the install line warns and installs the runner without the tunnel),
+   run the helper's join yourself through `na-join`, since the rendered install line carries the
+   public `https` URL (qits-runner-javalib's `InstallScript` renders nothing else):
 
        curl -fsSL -H "Authorization: Bearer $TOKEN" -o /usr/local/bin/qits-node-tunnel \
          http://127.0.0.1:18080/network-access/api/nodes/qits-node-tunnel

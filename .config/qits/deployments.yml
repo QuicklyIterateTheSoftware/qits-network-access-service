@@ -14,35 +14,45 @@ application: qits-network-access
 host: network-access
 routes: /network-access
 
-# PRIVATE (qits-2740, umbrella qits-2737): served by qits-edge-private only, reached through the
-# WireGuard tunnel or the qits-private overlay. Owner ruling 2026-11-28 REVERSES the earlier ruling
-# that this service must survive a private-edge fault — it was the one deployment kept public for
-# exactly that reason, so a person whose tunnel was broken could still reach it to repair the tunnel.
-# Until qits-2749 (onboarding) ships, a device or a node with no tunnel yet joins by hand over SSH
-# instead; see README "Joining by hand". Every door still takes a bearer.
+# PRIVATE (qits-2740, umbrella qits-2737): served by qits-edge-private and qits-edge-overlay only,
+# reached through the WireGuard tunnel or the qits-private overlay. A service sits on exactly one
+# network (qits-2174). This one was kept public on purpose, so that a person whose tunnel broke could
+# still reach the place that repairs it. The owner reversed that on 2026-11-28: while it stayed
+# public the landing app and the desk mixed public and private hosts (Firefox, qits-2736), and a
+# stolen bearer fetched tunnel configs from anywhere. Every door still takes a bearer.
 #
-# THE CALLERS, all over the tunnel once this line lands:
-#   - a device's browser, for the management page, and the WireGuard app, for its config/QR code;
-#   - a joined remote node's `qits-node-tunnel` helper update, the system runner's periodic re-check
-#     of `GET /network-access/api/nodes/qits-node-tunnel` (`NodeTunnelUpdate`, qits-2385);
-#   - the qits CLI, never directly — through the network-access companion
-#     (qits-platform-access-monorepo, qits-2740).
-# qits-edge-private calls none of these doors: it only CONSUMES `PeerRegistered` / `PeerRevoked` off
-# qits-events to keep wg0 current. HostRecords writes the public name, network-access.qits.<domain>,
-# as an `A` record to the tunnel address.
+# THE CALLERS, and how each reaches it now:
+#   - a device's browser (the page at `/`) and its WireGuard app, over the tunnel;
+#   - the landing app's sidebar link, a plain external link from a page that is private itself;
+#   - a joined node's helper update (`NodeTunnelUpdate` in qits-system-runner-daemon, qits-2385),
+#     `GET /network-access/api/nodes/qits-node-tunnel`, over the node tunnel, 100.96.0.1 first in
+#     its resolver;
+#   - the qits CLI (`qits network-access up/down/status`): on a workstation through the network-access
+#     companion (qits-platform-access-monorepo, qits-2740), in a container through the VIP.
+# Nothing on qits-net calls it, so no caller needs `exposure: both` (qits-2819). qits-edge-private
+# makes no call: it consumes `PeerRegistered` / `PeerRevoked` off qits-events, and network-access
+# reads its `PrivateEdgeAnnounced` there. What this service dials itself (idp, qits-events,
+# observability, and qits-system's registration check at https://system.qits.<domain>) works from
+# qits-private: through the VIP for the private ones, which fixes the node join's 503 since
+# qits-system went private (qits-2742), and through docker_gwbridge for those still public. The
+# public edge answers `network-access` as withdrawn (421), and HostRecords rewrites
+# network-access.qits.<domain> to the tunnel address; never write that record by hand.
+#
+# A NEW DEVICE OR NODE WITHOUT A TUNNEL can no longer enroll from the public internet. Until
+# onboarding (qits-2749) exists it joins by hand over SSH to the server: README "Joining by hand",
+# and for a node qits-system-service README "Installing a target without a tunnel".
 #
 # Both databases, qits_network_access and qits_network_access_eventstream, move to the private
-# postgres with their data, verified, at the first deploy that carries this line (qits-2175); the
-# service is down for the copy.
+# Postgres, qits-oci-postgresql-private, with their data, verified, at the first deploy that carries
+# this line (qits-2175); the service is down for the copy. wg0 on the private edge keeps its peers,
+# so joined devices and nodes stay up.
 #
-# Revert: delete this line; both databases move back to the public server, and the page is public
-# again.
+# Revert: delete this line; the service and both databases move back to the public server.
 exposure: private
 
-# THE MANAGEMENT PAGE LIVES HERE, at `/` of this host, rather than in qits-landing-app: the landing
-# shell links to it by an external link (https://network-access.<door host>/) rather than through
-# `navigation-entries:` — the landing app does not read /main-navigation, so none are declared here —
-# and nothing else needs the page to live anywhere else.
+# THE MANAGEMENT PAGE LIVES HERE, at `/` of this host, not in qits-landing-app. The landing shell
+# links to it by an external link (https://network-access.<door host>/); the landing app does not
+# read /main-navigation, so no `navigation-entries:` are declared here.
 
 # The probe the deploy gates on: readiness, which is red while either database is unreachable.
 health_path: /network-access/q/health/ready
