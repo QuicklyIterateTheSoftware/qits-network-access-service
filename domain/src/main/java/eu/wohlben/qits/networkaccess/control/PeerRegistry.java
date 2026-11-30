@@ -1,6 +1,7 @@
 package eu.wohlben.qits.networkaccess.control;
 
 import eu.wohlben.qits.eventstream.QitsEventBus;
+import eu.wohlben.qits.id.Ids;
 import eu.wohlben.qits.networkaccess.entity.NaNode;
 import eu.wohlben.qits.networkaccess.entity.NaPeer;
 import eu.wohlben.qits.networkaccess.entity.NaPrivateEdge;
@@ -183,7 +184,7 @@ public class PeerRegistry {
       throw NetworkAccessException.conflict(DUPLICATE_NAME);
     }
     NaPeer peer = new NaPeer();
-    peer.id = UUID.randomUUID();
+    peer.id = Ids.newId();
     peer.kind = PeerKind.DEVICE;
     peer.name = name;
     peer.publicKey = publicKey;
@@ -301,7 +302,7 @@ public class PeerRegistry {
               .orElse(null);
     }
     NaPeer peer = new NaPeer();
-    peer.id = UUID.randomUUID();
+    peer.id = Ids.newId();
     peer.kind = PeerKind.NODE;
     peer.name = name;
     peer.publicKey = publicKey;
@@ -369,7 +370,7 @@ public class PeerRegistry {
 
   private PeerRegistered registered(NaPeer peer) {
     return new PeerRegistered(
-        UUID.randomUUID(),
+        Ids.newId(),
         peer.id,
         peer.kind.name(),
         peer.name,
@@ -382,7 +383,7 @@ public class PeerRegistry {
 
   private static PeerRevoked revoked(NaPeer peer) {
     return new PeerRevoked(
-        UUID.randomUUID(),
+        Ids.newId(),
         peer.id,
         peer.kind.name(),
         peer.name,

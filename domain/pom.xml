@@ -48,6 +48,11 @@
             <artifactId>qits-db-core</artifactId>
         </dependency>
         <dependency>
+            <!-- Ids.newId(): mints every peer row id and event id in PeerRegistry (qits-2910). -->
+            <groupId>${project.groupId}</groupId>
+            <artifactId>qits-id-core</artifactId>
+        </dependency>
+        <dependency>
             <!-- QitsEventBus, which the registry publishes PeerRegistered and PeerRevoked through
                  in the same transaction as the row, and @Uncaused for the entities. -->
             <groupId>${project.groupId}</groupId>

@@ -28,6 +28,9 @@ qits-maintenance's bumps — never by hand.
 
 ## Conventions
 
+- New ids are UUIDv7: mint them with `eu.wohlben.qits.id.Ids.newId()`; a SQL backfill that mints
+  ids uses `uuidv7()`. `UUID.randomUUID()` only for secrets, nonces or kept prefixes, under
+  `@RandomUuid` (qits-2910).
 - **Roles** are spelled out in each `@RolesAllowed` (see `api/Roles`): the READ set at class level,
   the WRITE set on each write method, which REPLACES the class-level one. Where `qits:admin-agent` is
   admitted, so is `qits:desk-admin` (`DeskAdminParityTest`). `RoleMatrixTest` pins the matrix.
