@@ -7,6 +7,7 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import java.util.List;
+import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.rest.client.inject.RegisterRestClient;
 
 /**
@@ -23,8 +24,10 @@ import org.eclipse.microprofile.rest.client.inject.RegisterRestClient;
 @RegisterRestClient(configKey = "qits-idp")
 public interface IdpUserSubjects {
 
+  /** Hidden: smallrye-openapi would otherwise list this client's route as one this service serves. */
   @GET
   @Path("/user-subjects")
+  @Operation(hidden = true)
   @Produces(MediaType.APPLICATION_JSON)
   List<SubjectView> listUserSubjects(@HeaderParam(HttpHeaders.AUTHORIZATION) String authorization);
 
