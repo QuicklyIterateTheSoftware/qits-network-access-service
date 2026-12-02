@@ -11,7 +11,10 @@ import java.util.UUID;
  *
  * <p>Payload fields, in the design table's order: {@code peerId, kind (DEVICE|NODE), peerName,
  * publicKey (base64, 44 chars), tunnelIp, ownerUserId (DEVICE, else null), targetId (NODE, else
- * null)}. {@code eventId} and {@code occurredAt} are the {@link QitsEvent} accessors: the library
+ * null)}, then the readable twins (qits-2958): {@code ownerName} beside {@code ownerUserId} (the
+ * owner's username, or the client id an agent or service client already is; left out when it
+ * could not be had) and {@code targetName} beside {@code targetId} (the node's name, {@code
+ * NaNode.name}). {@code eventId} and {@code occurredAt} are the {@link QitsEvent} accessors: the library
  * hides them from the payload and carries them on the envelope.
  *
  * <p><b>{@code peerName}, never {@code name}.</b> {@code name()} is a {@link QitsEvent} method — the
@@ -30,5 +33,7 @@ public record PeerRegistered(
     String tunnelIp,
     String ownerUserId,
     UUID targetId,
+    String ownerName,
+    String targetName,
     Instant occurredAt)
     implements QitsEvent {}

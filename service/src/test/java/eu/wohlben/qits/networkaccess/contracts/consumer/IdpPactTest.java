@@ -76,7 +76,23 @@ class IdpPactTest {
           .header("Authorization", "{authorization}")
           .consumes("access_token", "expires_in");
 
-  static final ConsumerPact PACT = ConsumerPact.of(CONSUMER, IDP, MINT, DISCOVERY, JWKS);
+  /** The qits-idp state that records a {@code qits:system} bearer listing the people (qits-2999). */
+  static final String A_PERSON_LISTED_BY_A_SERVICE_CLIENT =
+      "a person, listed by a service client calling with its bearer";
+
+  /**
+   * The people's names (qits-2958): a device registration asks for its owner's username, which
+   * PeerRegistered carries as {@code ownerName}. {@code IdpUserSubjectsPactTest} drives it through
+   * the real {@code IdpUserNames} over the real REST client.
+   */
+  static final GoldenInteraction SUBJECTS =
+      GoldenInteraction.of(
+              Trigger.operation("createPeer"), A_PERSON_LISTED_BY_A_SERVICE_CLIENT, "listUserSubjects")
+          .header("Authorization", "{authorization}")
+          .consumes("[].subject", "[].username");
+
+  static final ConsumerPact PACT =
+      ConsumerPact.of(CONSUMER, IDP, MINT, DISCOVERY, JWKS, SUBJECTS);
 
   private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -109,7 +125,7 @@ class IdpPactTest {
   @Test
   void everyInteractionCarriesBothReferences() {
     PACT.assertEveryInteractionCarriesBothReferences();
-    assertEquals(3, PACT.recorded().size(), "all three rows recorded: " + PACT.unrecorded());
+    assertEquals(4, PACT.recorded().size(), "all four rows recorded: " + PACT.unrecorded());
   }
 
   private static String get(String url) throws Exception {

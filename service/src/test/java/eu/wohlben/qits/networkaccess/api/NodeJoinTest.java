@@ -118,7 +118,9 @@ class NodeJoinTest {
     PeerRegistered registered = Fixtures.of(events, PeerRegistered.class).getFirst();
     assertEquals("NODE", registered.kind());
     assertEquals(TARGET, registered.targetId());
+    assertEquals("lab", registered.targetName(), "the node's name beside its id (qits-2958)");
     assertNull(registered.ownerUserId());
+    assertNull(registered.ownerName());
     assertEquals("100.96.0.10", registered.tunnelIp());
   }
 

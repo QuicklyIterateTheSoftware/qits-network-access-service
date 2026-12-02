@@ -9,9 +9,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import eu.wohlben.qits.eventstream.QitsEvent;
+import eu.wohlben.qits.networkaccess.control.UserNames;
 import eu.wohlben.qits.networkaccess.events.PeerRegistered;
 import eu.wohlben.qits.networkaccess.events.PeerRevoked;
+import eu.wohlben.qits.networkaccess.idp.IdpUserNames;
 import eu.wohlben.qits.networkaccess.support.Fixtures;
+import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestSecurity;
 import io.restassured.http.ContentType;
@@ -19,6 +22,7 @@ import jakarta.inject.Inject;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -46,6 +50,15 @@ class PeersApiTest {
   void clean() {
     fixtures.clear();
     events = Fixtures.recordEvents();
+    // qits-idp's answer for the caller (qits-2958); IdpUserNamesTest covers the lookup itself.
+    QuarkusMock.installMockForType(
+        new IdpUserNames() {
+          @Override
+          public Optional<String> of(String subject) {
+            return Optional.ofNullable(PERSON.equals(subject) ? "anna" : null);
+          }
+        },
+        UserNames.class);
   }
 
   private String create(String name, String key) {
@@ -88,7 +101,9 @@ class PeersApiTest {
     assertEquals(Fixtures.key(2), event.publicKey());
     assertEquals("100.96.0.10", event.tunnelIp());
     assertEquals(PERSON, event.ownerUserId());
+    assertEquals("anna", event.ownerName(), "the owner's username beside their id (qits-2958)");
     assertNull(event.targetId());
+    assertNull(event.targetName());
 
     given().get(PEERS + "/" + id).then().statusCode(200).body("tunnelIp", equalTo("100.96.0.10"));
     assertEquals("100.96.0.11", given().get(PEERS + "/" + create("phone", Fixtures.key(3))).path("tunnelIp"));

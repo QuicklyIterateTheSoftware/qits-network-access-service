@@ -184,7 +184,7 @@ Published through `QitsEventBus` in the transaction that writes the row, after i
 
 | Event | Payload |
 |---|---|
-| `PeerRegistered` | `peerId, kind, peerName, publicKey, tunnelIp, ownerUserId` (DEVICE), `targetId` (NODE) |
+| `PeerRegistered` | `peerId, kind, peerName, publicKey, tunnelIp, ownerUserId` + `ownerName` (DEVICE; the username, or the client id of an agent or service client, left out when qits-idp cannot be asked), `targetId` + `targetName` (NODE; the node's name) |
 | `PeerRevoked` | `peerId, kind, peerName, publicKey, tunnelIp, reason` (a re-join's `REPLACED` precedes its `PeerRegistered`) |
 
 `eventId` and `occurredAt` travel in the envelope. The peer's label is `peerName`, never `name`:

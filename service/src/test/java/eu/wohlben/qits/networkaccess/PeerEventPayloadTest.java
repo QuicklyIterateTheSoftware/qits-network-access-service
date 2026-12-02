@@ -33,14 +33,17 @@ class PeerEventPayloadTest {
             "laptop",
             "KEY",
             "100.96.0.10",
-            "owner",
+            "0e6b4f39-6f0e-4a55-9a1e-0c3a1e7c2a22",
+            null,
+            "anna",
             null,
             Instant.parse("2026-11-10T09:00:00Z"));
     assertEquals("PeerRegistered", event.name());
     JsonNode payload = JSON.readTree(CanonicalJson.payload(event));
     assertEquals(
-        List.of("kind", "ownerUserId", "peerId", "peerName", "publicKey", "tunnelIp"),
+        List.of("kind", "ownerName", "ownerUserId", "peerId", "peerName", "publicKey", "tunnelIp"),
         fields(payload));
+    assertEquals("anna", payload.get("ownerName").asText());
     assertEquals("laptop", payload.get("peerName").asText());
     // A null component is left out of the canonical payload (the library includes non-nulls
     // only), which a consumer reads as null: a DEVICE carries no targetId on the wire.
