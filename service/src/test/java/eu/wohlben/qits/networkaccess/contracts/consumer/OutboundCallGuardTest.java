@@ -63,7 +63,9 @@ class OutboundCallGuardTest {
   private static final Map<String, ConsumerPactRows> PROVIDERS =
       Map.of(
           "qits-system",
-          new ConsumerPactRows(SystemPactTest.SYSTEM, SystemPactTest.PACT.rows()));
+          new ConsumerPactRows(SystemPactTest.SYSTEM, SystemPactTest.PACT.rows()),
+          "qits-idp",
+          new ConsumerPactRows(IdpPactTest.IDP, IdpPactTest.PACT.rows()));
 
   private record ConsumerPactRows(GoldenMasters masters, List<GoldenInteraction> rows) {}
 

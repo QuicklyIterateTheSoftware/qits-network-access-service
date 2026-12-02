@@ -62,6 +62,8 @@ public class PeerRegistry {
 
   @Inject QitsEventBus bus;
 
+  @Inject UserNames userNames;
+
   Clock clock = Clock.systemUTC();
 
   // --- reads ----------------------------------------------------------------------------------
@@ -146,16 +148,18 @@ public class PeerRegistry {
   /**
    * Registers a DEVICE peer owned by {@code owner} (the caller's {@code sub}). 400 for a bad name or
    * key, 409 for a duplicate key, a duplicate name among the owner's ACTIVE peers, or a full pool.
-   * Must be called outside a transaction: each attempt runs in its own.
+   * Must be called outside a transaction: each attempt runs in its own. The owner's name for the
+   * event's {@code ownerName} is asked first, so no lookup runs inside a transaction.
    */
   public NaPeer registerDevice(String name, String publicKey, String owner, String caller) {
     String validName = PeerValidation.name(name);
     String validKey = PeerValidation.publicKey(publicKey);
+    String ownerName = userNames.of(owner).orElse(null);
     for (int attempt = 1; ; attempt++) {
       try {
         NaPeer peer =
             QuarkusTransaction.requiringNew()
-                .call(() -> insertDevice(validName, validKey, owner, caller));
+                .call(() -> insertDevice(validName, validKey, owner, ownerName, caller));
         LOG.infof("%s registered the device peer %s as %s", caller, peer.id, peer.tunnelIp);
         return peer;
       } catch (RuntimeException e) {
@@ -174,7 +178,8 @@ public class PeerRegistry {
     }
   }
 
-  private NaPeer insertDevice(String name, String publicKey, String owner, String caller) {
+  private NaPeer insertDevice(
+      String name, String publicKey, String owner, String ownerName, String caller) {
     if (NaPeer.count("publicKey = ?1 and status = ?2", publicKey, PeerStatus.ACTIVE) > 0) {
       throw NetworkAccessException.conflict(DUPLICATE_KEY);
     }
@@ -195,7 +200,7 @@ public class PeerRegistry {
     peer.createdBy = caller;
     peer.persist();
     NaPeer.flush();
-    bus.publish(registered(peer));
+    bus.publish(registered(peer, ownerName, null));
     return peer;
   }
 
@@ -313,7 +318,7 @@ public class PeerRegistry {
     peer.createdBy = caller;
     peer.persist();
     NaPeer.flush();
-    bus.publish(registered(peer));
+    bus.publish(registered(peer, null, node.name));
     return peer;
   }
 
@@ -368,7 +373,8 @@ public class PeerRegistry {
 
   // --- the events -----------------------------------------------------------------------------
 
-  private PeerRegistered registered(NaPeer peer) {
+  /** {@code ownerName} for a DEVICE, {@code targetName} for a NODE; each null on the other kind. */
+  private PeerRegistered registered(NaPeer peer, String ownerName, String targetName) {
     return new PeerRegistered(
         Ids.newId(),
         peer.id,
@@ -378,6 +384,8 @@ public class PeerRegistry {
         peer.tunnelIp,
         peer.kind == PeerKind.DEVICE ? peer.ownerUserId : null,
         peer.kind == PeerKind.NODE ? peer.targetId : null,
+        peer.kind == PeerKind.DEVICE ? ownerName : null,
+        peer.kind == PeerKind.NODE ? targetName : null,
         peer.createdAt);
   }
 
