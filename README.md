@@ -63,10 +63,12 @@ For a device or a node with no tunnel yet, until qits-2749 replaces this path:
 4. Once the tunnel is up (`qits network-access status`, or `systemctl status qits-node-tunnel`),
    `docker rm -f na-join` on the server. From then on every call goes through the tunnel.
 
-While the registry is private as well (qits-2747), `up` cannot pull the companion image either, and
-it pulls even when the image is present (`NetworkAccessCommand`). Loading the image with
-`ssh <server> docker save <image> | docker load` therefore needs that pull to become conditional
-first; qits-2747 and qits-2810 own that.
+The registry is private as well (qits-2747), so a workstation's Docker daemon cannot pull the
+companion image on its own. `up` therefore downloads nothing when the image is already present, and
+with an older companion running it fetches the new image through that companion itself and loads it
+with `docker load` (qits-2810). With no companion at all, load the image by hand first, then run `up`:
+
+    ssh <server> docker save <image> | docker load
 
 ## The page
 
