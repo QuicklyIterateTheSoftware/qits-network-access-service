@@ -60,7 +60,7 @@ health_path: /network-access/q/health/ready
 # THE MEMORY CEILING (qits-2986). The swarm service's --limit-memory; the native image sizes
 # its maximum heap at 80% of it, so it bounds heap and RSS together. Sized from the old
 # generation the service held on 2026-12-02; raise it if the service restarts on OOM.
-memory: 128m
+memory: 384m
 
 # Where the browsable API document lives.
 api-docs: /network-access/q/swagger-ui
