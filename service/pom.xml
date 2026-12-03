@@ -6,7 +6,7 @@
     <parent>
         <groupId>eu.wohlben.qits</groupId>
         <artifactId>qits-network-access</artifactId>
-        <version>2026.1202.221221</version>
+        <version>2026.1203.80816</version>
         <relativePath>../pom.xml</relativePath>
     </parent>
     <!-- The deployable: the REST surface under /network-access/api, and the management page at `/`. -->
