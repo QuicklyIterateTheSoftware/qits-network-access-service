@@ -31,9 +31,8 @@ import java.util.stream.Stream;
  * <p>It asks the class loader for every {@code pacts/} directory, then lists each one: a {@code
  * jar:} URL by walking the jar's entries, a {@code file:} URL by listing the directory.
  *
- * <p><b>Finding nothing fails.</b> qits-network-access-frontend, the page this service serves,
- * pins the first consumer pact jar in {@code service/pom.xml} (qits-2361), so {@link #REQUIRED} is
- * true, as in qits-edge-service and qits-observability-service: a provider whose pinned pacts
+ * <p><b>Finding nothing fails.</b> {@code service/pom.xml} pins the consumer pact jars, so {@link
+ * #REQUIRED} is true, as in qits-edge-service and qits-observability-service: a provider whose pinned pacts
  * vanished has lost its dependency, and a green run would claim the opposite.
  *
  * <p><b>{@code QITS_DEPLOYED_PACTS_DIR}</b>, when set and non-blank, is walked recursively for

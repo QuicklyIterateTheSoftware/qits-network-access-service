@@ -7,10 +7,9 @@
 # application, so it does not change.
 application: qits-network-access
 
-# https://network-access.qits.<domain>/: the management page (qits-network-access-frontend, served
-# by Quinoa at `/` as every microfrontend is), the API at /network-access/api, health and the API
-# document at /network-access/q. A bare `/` is the catch-all of whichever application declares it on
-# this host, so `routes:` names only the wire prefix.
+# https://network-access.qits.<domain>/network-access: the API at /network-access/api, health and the
+# API document at /network-access/q. The management page is in qits-landing-app; this service serves
+# no `/`, so `routes:` names only the wire prefix.
 host: network-access
 routes: /network-access
 
@@ -22,8 +21,8 @@ routes: /network-access
 # stolen bearer fetched tunnel configs from anywhere. Every door still takes a bearer.
 #
 # THE CALLERS, and how each reaches it now:
-#   - a device's browser (the page at `/`) and its WireGuard app, over the tunnel;
-#   - the landing app's sidebar link, a plain external link from a page that is private itself;
+#   - the landing app's management page, in a device's browser, and the device's WireGuard app,
+#     over the tunnel;
 #   - a joined node's helper update (`NodeTunnelUpdate` in qits-system-runner-daemon, qits-2385),
 #     `GET /network-access/api/nodes/qits-node-tunnel`, over the node tunnel, 100.96.0.1 first in
 #     its resolver;

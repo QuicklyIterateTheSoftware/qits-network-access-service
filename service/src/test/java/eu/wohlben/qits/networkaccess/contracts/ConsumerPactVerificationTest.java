@@ -28,8 +28,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
  *
  * <p>Each consumer publishes its pact as a jar holding {@code
  * pacts/<consumer>_qits-network-access-service.json}; this repository pins the jar as a test
- * dependency and {@link ClasspathPactLoader} finds it. The first is qits-network-access-frontend's,
- * the page this service serves (qits-2361).
+ * dependency and {@link ClasspathPactLoader} finds it. Today: qits-landing-app's and
+ * qits-platform-access-monorepo's.
  *
  * <p>Each interaction runs over real HTTP as an operator holding {@code qits:admin}. Every {@code
  * @State} method delegates to {@link ProviderStates}; {@link #target} fails an unknown state, and an

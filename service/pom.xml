@@ -32,21 +32,6 @@
             <artifactId>quarkus-smallrye-openapi</artifactId>
         </dependency>
         <dependency>
-            <!-- The management page. Quinoa builds src/main/webui (the qits-network-access-frontend
-                 submodule, an Angular SPA) during augmentation and serves it at `/` of this
-                 service's own host, beside /network-access/api and /network-access/q — see the
-                 quarkus.quinoa.* block in application.properties. That makes `./mvnw verify` (whose
-                 `package` precedes failsafe) need a node on PATH and an initialised submodule;
-                 `./mvnw test` needs neither, because Quinoa is off in test mode. Version from the
-                 root pom's dependencyManagement.
-
-                 NEVER let quarkus-undertow onto this classpath: Quinoa's production static serving
-                 goes through Quarkus' own static-resource route, which undertow's servlet stack takes
-                 over and then cannot find — the API answers and the page 404s. -->
-            <groupId>io.quarkiverse.quinoa</groupId>
-            <artifactId>quarkus-quinoa</artifactId>
-        </dependency>
-        <dependency>
             <!-- /network-access/q/health/ready, with a readiness check per datasource. -->
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-smallrye-health</artifactId>
@@ -148,16 +133,7 @@
             <!-- The consumer pacts ConsumerPactVerificationTest verifies: each jar carries one
                  `pacts/<consumer>_qits-network-access-service.json`, and the test reads them off the
                  classpath. The pinned jar IS the source of the pact; nothing is copied into this
-                 tree. qits-network-access-frontend is the page this service serves (qits-2361). -->
-            <groupId>${project.groupId}</groupId>
-            <artifactId>qits-network-access-frontend-pacts-qits-network-access-service</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <!-- The consumer pacts ConsumerPactVerificationTest verifies: each jar carries one
-                 `pacts/<consumer>_qits-network-access-service.json`, and the test reads them off the
-                 classpath. The pinned jar IS the source of the pact; nothing is copied into this
-                 tree. qits-network-access-frontend is the page this service serves (qits-2361). -->
+                 tree. -->
             <groupId>${project.groupId}</groupId>
             <artifactId>qits-landing-app-pacts-qits-network-access-service</artifactId>
             <scope>test</scope>
@@ -166,7 +142,7 @@
             <!-- The consumer pacts ConsumerPactVerificationTest verifies: each jar carries one
                  `pacts/<consumer>_qits-network-access-service.json`, and the test reads them off the
                  classpath. The pinned jar IS the source of the pact; nothing is copied into this
-                 tree. qits-network-access-frontend is the page this service serves (qits-2361). -->
+                 tree. -->
             <groupId>${project.groupId}</groupId>
             <artifactId>qits-platform-access-monorepo-pacts-qits-network-access-service</artifactId>
             <scope>test</scope>
