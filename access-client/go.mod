@@ -1,6 +1,6 @@
 module qits.wohlben.eu/access-client
 
-go 1.25
+go 1.27
 
 require (
 	golang.org/x/crypto v0.37.0

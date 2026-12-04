@@ -195,7 +195,7 @@ the frame) and no field called `name`.
 
 ## The node helper (`access-client/`)
 
-A Go module (go 1.25, `golang.zx2c4.com/wireguard` at the commit of tag `0.0.20250522`, the edge's
+A Go module (go 1.27, `golang.zx2c4.com/wireguard` at the commit of tag `0.0.20250522`, the edge's
 wireguard-go) built by `docker/Dockerfile`'s `access-client` stage into a static binary the service
 image carries at `/work/node-tunnel/qits-node-tunnel`:
 

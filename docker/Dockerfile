@@ -100,7 +100,7 @@ RUN --mount=type=secret,id=qits-client-id \
 #
 # Go vet and the tests are not run here: `./mvnw verify` runs them (tools/go-qa.sh), and the QA
 # step reports them.
-FROM mirror.qits.${QITS_DOMAIN}/hub/library/golang:1.25 AS access-client
+FROM mirror.qits.${QITS_DOMAIN}/hub/library/golang:1.27 AS access-client
 ARG QITS_DOMAIN
 ARG GOPROXY
 ARG GONOSUMDB
