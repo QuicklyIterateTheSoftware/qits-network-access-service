@@ -44,6 +44,9 @@
         <surefire-plugin.version>3.5.4</surefire-plugin.version>
         <failsafe-plugin.version>${surefire-plugin.version}</failsafe-plugin.version>
         <jandex-plugin.version>3.4.0</jandex-plugin.version>
+        <exec-plugin.version>3.5.0</exec-plugin.version>
+        <!-- `-Dqits.go-qa.skip=true` skips tools/go-qa.sh (Go vet and tests) in `verify`. -->
+        <qits.go-qa.skip>false</qits.go-qa.skip>
         <!-- The consumer pacts ConsumerPactVerificationTest verifies, one jar per consumer; the pin
              moves with qits-maintenance's bump when the consumer releases a changed pact. -->
         <qits.landing-app-pacts-qits-network-access-service.version>2026.1204.65943</qits.landing-app-pacts-qits-network-access-service.version>
@@ -245,6 +248,11 @@
                 <plugin>
                     <artifactId>maven-failsafe-plugin</artifactId>
                     <version>${failsafe-plugin.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.codehaus.mojo</groupId>
+                    <artifactId>exec-maven-plugin</artifactId>
+                    <version>${exec-plugin.version}</version>
                 </plugin>
                 <plugin>
                     <groupId>io.smallrye</groupId>

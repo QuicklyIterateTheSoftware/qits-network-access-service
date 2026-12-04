@@ -86,26 +86,68 @@ RUN --mount=type=secret,id=qits-client-id \
 # --- stage `access-client`: the Go helpers ------------------------------------------------------
 # The shape of qits-edge's `wireguard` stage (docker/edge-init): static (CGO_ENABLED=0), stripped,
 # so the binary needs nothing from the node it runs on. go.sum pins every module, wireguard-go
-# included, at the commit of tag 0.0.20250522 (f333402bd9cb), the edge's own. The downloads go to the
-# internet (proxy.golang.org), as the edge's do; go.mod and go.sum are copied first, so the module
-# download is a cached layer until they change. vet and the tests run before the build, so a red
-# helper fails the image.
+# included, at the commit of tag 0.0.20250522 (f333402bd9cb), the edge's own.
+#
+# MODULES COME THROUGH THE PLATFORM, never from proxy.golang.org (qits-3121): GOPROXY is the
+# platform registry's hosted modules, then qits-mirror's cache of proxy.golang.org, then off. A
+# release recipe that passes GOPROXY and GONOSUMDB as build args (go-service) wins; otherwise both
+# are derived from QITS_DOMAIN, the same way as the two Maven urls above. Both hosts are gated:
+# the RUN turns the two secrets into a netrc (login = id, password = secret), which go reads
+# through NETRC. go.mod and go.sum are copied first, so the download is a cached layer until they
+# change, and every later RUN sets GOPROXY=off, so nothing is fetched after it.
+#
+# tools/sbom is downloaded here too: it pins cyclonedx-gomod, which the `sbom-go` stage runs.
+#
+# Go vet and the tests are not run here: `./mvnw verify` runs them (tools/go-qa.sh), and the QA
+# step reports them.
 FROM mirror.qits.${QITS_DOMAIN}/hub/library/golang:1.25 AS access-client
-ENV CGO_ENABLED=0
-WORKDIR /src/access-client
-COPY access-client/go.mod access-client/go.sum ./
-RUN go mod download
-COPY access-client/ ./
-RUN go vet ./... \
- && go test ./... \
- && go build -trimpath -ldflags '-s -w' -o /out/qits-node-tunnel ./cmd/qits-node-tunnel \
- && go build -trimpath -ldflags '-s -w' -o /out/qits-access-companion ./cmd/qits-access-companion
+ARG QITS_DOMAIN
+ARG GOPROXY
+ARG GONOSUMDB
+ENV CGO_ENABLED=0 GOTOOLCHAIN=local
+WORKDIR /src
+COPY access-client/go.mod access-client/go.sum access-client/
+COPY tools/sbom/go.mod tools/sbom/go.sum tools/sbom/
+RUN --mount=type=secret,id=qits-client-id \
+    --mount=type=secret,id=qits-client-secret \
+    set -eu; \
+    GOPROXY="${GOPROXY:-https://registry.qits.$QITS_DOMAIN/artifacts/go/go,https://mirror.qits.$QITS_DOMAIN/mirror/go/golang,off}"; \
+    GONOSUMDB="${GONOSUMDB:-qits.$QITS_DOMAIN}"; \
+    export GOPROXY GONOSUMDB; \
+    id="$(cat /run/secrets/qits-client-id 2>/dev/null || true)"; \
+    secret="$(cat /run/secrets/qits-client-secret 2>/dev/null || true)"; \
+    if [ -n "$secret" ]; then \
+      NETRC=/tmp/qits-netrc; export NETRC; \
+      (umask 077; printf 'machine registry.qits.%s login %s password %s\nmachine mirror.qits.%s login %s password %s\n' \
+        "$QITS_DOMAIN" "$id" "$secret" "$QITS_DOMAIN" "$id" "$secret" > "$NETRC"); \
+    fi; \
+    status=0; \
+    (cd access-client && go mod download) && (cd tools/sbom && go mod download) || status=$?; \
+    rm -f /tmp/qits-netrc; \
+    exit "$status"
+COPY access-client/ access-client/
+RUN cd access-client \
+ && GOPROXY=off go build -trimpath -ldflags '-s -w' -o /out/qits-node-tunnel ./cmd/qits-node-tunnel \
+ && GOPROXY=off go build -trimpath -ldflags '-s -w' -o /out/qits-access-companion ./cmd/qits-access-companion
+
+# --- stage `sbom-go`: the image's one SBOM, Maven and Go ----------------------------------------
+# cyclonedx-gomod describes each Go binary from the build info go embedded in it, Go standard
+# library included, and tools/sbom merges both into the service's Maven SBOM. Only the `sbom`
+# export below reaches this stage; the image build never does.
+FROM access-client AS sbom-go
+COPY tools/sbom/ tools/sbom/
+COPY --from=build /src/service/target/sbom.json /in/maven.json
+RUN cd tools/sbom \
+ && for bin in qits-node-tunnel qits-access-companion; do \
+      GOPROXY=off go tool cyclonedx-gomod bin -json -std -output "/in/$bin.json" "/out/$bin" || exit 1; \
+    done \
+ && GOPROXY=off go run . -out /sbom.json /in/maven.json /in/qits-node-tunnel.json /in/qits-access-companion.json
 
 # --- sbom -----------------------------------------------------------------------------------------
 # Lifted out by the release step with `--opt target=sbom --output type=local`, with the same args and
 # secrets as the image build, so every layer above is a cache hit.
 FROM scratch AS sbom
-COPY --from=build /src/service/target/sbom.json /sbom.json
+COPY --from=sbom-go /sbom.json /sbom.json
 
 # --- runtime --------------------------------------------------------------------------------------
 FROM mirror.qits.${QITS_DOMAIN}/redhat/ubi9/ubi-minimal:9.6

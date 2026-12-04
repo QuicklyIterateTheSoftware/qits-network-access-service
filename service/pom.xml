@@ -241,6 +241,31 @@
                 <groupId>io.smallrye</groupId>
                 <artifactId>jandex-maven-plugin</artifactId>
             </plugin>
+            <!-- THE GO MODULES (qits-3121): go vet and the Go tests of access-client/ and
+                 tools/sbom/, with JUnit and coverage in .qits-reports/, so the java-service QA
+                 step gates and reports them. Declared after failsafe, so it runs after the
+                 stories in `verify`. See tools/go-qa.sh. -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>go-qa</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>exec</goal>
+                        </goals>
+                        <configuration>
+                            <skip>${qits.go-qa.skip}</skip>
+                            <executable>sh</executable>
+                            <workingDirectory>${project.basedir}/..</workingDirectory>
+                            <arguments>
+                                <argument>${project.basedir}/../tools/go-qa.sh</argument>
+                            </arguments>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
         </plugins>
     </build>
 

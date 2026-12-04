@@ -220,6 +220,23 @@ edge's MTU with a warning. `tunnel.json` is never rewritten.
 Shared code is in `access-client/internal/` (the key file, the tunnel JSON, the UAPI text and the
 handshake read), and the companion below builds beside it.
 
+How the Go code is built, tested and described (qits-3121):
+
+- **Tests.** `./mvnw verify` runs `tools/go-qa.sh` last: `go vet` and the tests of every Go module
+  here (`access-client/`, `tools/sbom/`), with gotestsum's JUnit in `.qits-reports/go-<module>.xml`
+  and coverage in `.qits-reports/go-cover-<module>.out`. The java-service QA step submits both. In
+  CI a missing `go` or `gotestsum` fails; elsewhere a missing `go` skips with one line.
+  `-Dqits.go-qa.skip=true` skips it.
+- **Modules.** The `access-client` stage downloads through the platform: GOPROXY is the registry's
+  hosted Go modules, then qits-mirror's cache of proxy.golang.org, then `off`. A recipe's `GOPROXY`
+  and `GONOSUMDB` build args win; otherwise both come from `QITS_DOMAIN`. The build's two secrets
+  are the netrc for both hosts.
+- **SBOM.** The `sbom` export also describes both Go binaries: `cyclonedx-gomod bin` (pinned in
+  `tools/sbom/go.mod` as a `tool`) reads each binary's build info, standard library included, and
+  `tools/sbom` merges them into the Maven SBOM. The release submits that one document.
+- **Module path.** `qits.wohlben.eu/access-client` names the platform domain. A go.mod cannot
+  template it, so it stays as written; changing the domain later is out of scope (epic qits-3101).
+
 ## The companion (`access-client/cmd/qits-access-companion`)
 
 A person's way onto the private edge from any machine with Docker: no TUN, no `NET_ADMIN`, no
@@ -281,7 +298,7 @@ keygen persistence and `configure`'s validation, plus one end-to-end test with t
 netstack devices over loopback UDP: a stand-in edge at `100.96.0.1` answering DNS and echoing on
 `:443`, and the companion's own device, at the MTU a 1380 host link lowers it to.
 
-It is built and tested in docker/Dockerfile's `access-client` stage with the node helper, and
+It is built in docker/Dockerfile's `access-client` stage with the node helper, and
 released with the service image by the packaged java-service recipe; there is no release step of its
 own. The entrypoint and user in `application.properties` (`qits.network-access.companion.*`) move
 together with the Dockerfile's runtime stage.

@@ -23,8 +23,11 @@ qits-maintenance's bumps — never by hand.
   qits-system client of the node join (`system`), and every database-backed test.
 - `access-client/` — the Go module: `cmd/qits-node-tunnel` (the node helper),
   `cmd/qits-access-companion` (the companion, carried in the service image at
-  `/work/companion/`), shared code in `internal/`. `go vet ./... && go test ./...` there; the Dockerfile's `access-client` stage runs the
-  same. Not part of the Maven reactor.
+  `/work/companion/`), shared code in `internal/`. `./mvnw verify` runs `go vet` and the tests of every Go module
+  here (`tools/go-qa.sh`, reports in `.qits-reports/`); the Dockerfile only builds. Modules come
+  through the platform GOPROXY, never proxy.golang.org. Not part of the Maven reactor.
+- `tools/sbom/` — a small Go module the image build runs: it pins `cyclonedx-gomod` as a `tool` and
+  merges the Go binaries' SBOMs into the service's Maven SBOM.
 
 ## Conventions
 

@@ -12,6 +12,9 @@
 **/target
 **/target-ide
 
+# The Go and Java test reports a local verify writes.
+.qits-reports
+
 # Local env / IDE cruft
 .env
 .idea

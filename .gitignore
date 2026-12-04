@@ -23,3 +23,6 @@ target-ide/
 .env
 .env.local
 *.log
+
+# Go vet and test reports tools/go-qa.sh writes during verify
+.qits-reports/
