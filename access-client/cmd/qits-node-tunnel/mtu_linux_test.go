@@ -177,7 +177,7 @@ func TestTheWatchSetsAChangedMTUOnlyAndKeepsItOnErrors(t *testing.T) {
 func TestTheLinkTowardsLoopbackIsLo(t *testing.T) {
 	index, name, mtu, err := linkTowards(netip.MustParseAddr("127.0.0.1"))
 	if err != nil {
-		t.Skipf("no rtnetlink here: %v", err)
+		t.Fatalf("no rtnetlink: %v", err)
 	}
 	lo, _ := net.InterfaceByIndex(index)
 	if lo == nil || name != lo.Name || mtu != lo.MTU || lo.Flags&net.FlagLoopback == 0 {
@@ -191,7 +191,7 @@ func TestTheWatchStopsWhenAsked(t *testing.T) {
 		apply:   func(int) error { return errors.New("not in a test") }}
 	stop, err := w.watch()
 	if err != nil {
-		t.Skipf("no rtnetlink here: %v", err)
+		t.Fatalf("no rtnetlink: %v", err)
 	}
 	stopped := make(chan struct{})
 	go func() { stop(); close(stopped) }()
