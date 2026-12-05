@@ -76,7 +76,7 @@
              publishes as @userflows/qits-network-access. -->
         <qits.userflows.version>2026.1106.205</qits.userflows.version>
         <qits.service-mock.version>2026.1130.221817</qits.service-mock.version>
-        <qits.pact-consumer.version>2026.1106.507</qits.pact-consumer.version>
+        <qits.pact-consumer.version>2026.1205.2328</qits.pact-consumer.version>
         <qits.idp-golden-masters.version>2026.1202.215958</qits.idp-golden-masters.version>
         <qits.maven.repository.url>https://registry.qits.wohlben.eu/artifacts/maven/maven</qits.maven.repository.url>
         <!-- Real PostgreSQL binaries as a maven dependency, spawned by the suite: a clone tests
