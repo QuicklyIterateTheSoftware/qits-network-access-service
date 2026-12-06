@@ -361,6 +361,45 @@ paths:
         - qits:desk
         - qits:system
         - qits:target-runner-registration
+  /network-access/api/nodes/{targetId}/tunnel:
+    get:
+      summary: "The node's tunnel parameters, as its join answered them, for its tunnel.json\
+        \ to follow"
+      operationId: getNodeTunnelAnswer
+      parameters:
+      - name: targetId
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      responses:
+        "200":
+          description: The tunnel parameters
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TunnelDto"
+        "403":
+          description: A registration token that is not this target's
+        "404":
+          description: "No such node, or it has no active peer"
+        "409":
+          description: No private edge has announced itself
+        "503":
+          description: qits-system could not be asked
+        "401":
+          description: Not Authorized
+      tags:
+      - Nodes Resource
+      security:
+      - SecurityScheme:
+        - qits:admin
+        - qits:admin-agent
+        - qits:desk-admin
+        - qits:desk
+        - qits:agent
+        - qits:system
+        - qits:target-runner-registration
   /network-access/api/peers:
     get:
       summary: "The peers, newest first"

@@ -286,4 +286,49 @@ class NodeJoinTest {
     given().get("/network-access/api/peers").then().statusCode(403);
     join(TARGET, "host-1", Fixtures.key(5)).statusCode(403);
   }
+
+  // --- GET /nodes/{targetId}/tunnel (qits-3259) -----------------------------------------------
+
+  @Test
+  @TestSecurity(user = TOKEN_SUBJECT, roles = "qits:target-runner-registration")
+  void thisTargetsTokenReadsItsTunnelAnswerAndNoOtherTargets() {
+    String peerId = join(TARGET, "host-1", Fixtures.key(5)).statusCode(200).extract().path("peerId");
+    given()
+        .get(NODES + "/" + TARGET + "/tunnel")
+        .then()
+        .statusCode(200)
+        .body("peerId", equalTo(peerId))
+        .body("tunnelIp", equalTo("100.96.0.10"))
+        .body("edge.publicKey", equalTo(Fixtures.EDGE_PUBLIC_KEY));
+    UUID other = UUID.fromString("00000000-0000-4000-8000-000000000002");
+    fixtures.node(other, "node-b", UUID.randomUUID(), Fixtures.key(6), "100.96.0.20");
+    given().get(NODES + "/" + other + "/tunnel").then().statusCode(403);
+  }
+
+  @Test
+  @TestSecurity(user = "the-admin", roles = "qits:admin")
+  void theTunnelAnswerFollowsTheGatewayAnd404sWithoutAPeer() {
+    fixtures.node(TARGET, "node-a", UUID.randomUUID(), Fixtures.key(6), "100.96.0.20");
+    fixtures.gateway();
+    given()
+        .get(NODES + "/" + TARGET + "/tunnel")
+        .then()
+        .statusCode(200)
+        .body("tunnelIp", equalTo("100.96.0.20"))
+        .body("edge.publicKey", equalTo(Fixtures.GATEWAY_PUBLIC_KEY))
+        .body("edge.routedCidrs", equalTo(List.of("10.231.0.0/20")));
+    given().get(NODES + "/" + TARGET).then().body("peer.configCurrent", equalTo(true));
+    given()
+        .get(NODES + "/00000000-0000-4000-8000-000000000009/tunnel")
+        .then()
+        .statusCode(404);
+  }
+
+  @Test
+  @TestSecurity(user = "a-node-runner", roles = "qits:target-runner")
+  void theRunnersBearerIsNotAdmittedYet() {
+    // No qits-system API says which target a runner client is; until one does, refused.
+    fixtures.node(TARGET, "node-a", UUID.randomUUID(), Fixtures.key(6), "100.96.0.20");
+    given().get(NODES + "/" + TARGET + "/tunnel").then().statusCode(403);
+  }
 }

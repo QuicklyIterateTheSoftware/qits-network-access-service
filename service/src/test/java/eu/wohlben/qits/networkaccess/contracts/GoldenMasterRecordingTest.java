@@ -184,7 +184,14 @@ class GoldenMasterRecordingTest {
           new Interaction(
               ProviderStates.A_JOINED_NODE, "getNodes", "GET", API + "/nodes", null, 200),
           new Interaction(
-              ProviderStates.A_JOINED_NODE, "getNode", "GET", API + "/nodes/{targetId}", null, 200));
+              ProviderStates.A_JOINED_NODE, "getNode", "GET", API + "/nodes/{targetId}", null, 200),
+          new Interaction(
+              ProviderStates.A_JOINED_NODE,
+              "getNodeTunnelAnswer",
+              "GET",
+              API + "/nodes/{targetId}/tunnel",
+              null,
+              200));
 
   private static final ObjectMapper JSON = new ObjectMapper();
 

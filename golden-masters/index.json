@@ -227,6 +227,21 @@
           }
         },
         {
+          "operationId": "getNodeTunnelAnswer",
+          "method": "GET",
+          "path": "/network-access/api/nodes/{targetId}/tunnel",
+          "status": 200,
+          "file": "a-joined-node/getNodeTunnelAnswer.json",
+          "frozen": {
+            "ids": [
+              "$.peerId"
+            ],
+            "instants": [],
+            "strings": [],
+            "listFilteredTo": null
+          }
+        },
+        {
           "operationId": "getNodes",
           "method": "GET",
           "path": "/network-access/api/nodes",

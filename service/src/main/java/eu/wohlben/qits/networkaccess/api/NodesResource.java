@@ -156,6 +156,50 @@ public class NodesResource {
   }
 
   @GET
+  @Path("/{targetId}/tunnel")
+  @RolesAllowed({
+    Roles.ADMIN,
+    Roles.ADMIN_AGENT,
+    Roles.DESK_ADMIN,
+    Roles.DESK,
+    Roles.AGENT,
+    Roles.SYSTEM,
+    Roles.TARGET_RUNNER_REGISTRATION
+  })
+  @Operation(
+      operationId = "getNodeTunnelAnswer",
+      summary =
+          "The node's tunnel parameters, as its join answered them, for its tunnel.json to follow")
+  @APIResponse(responseCode = "200", description = "The tunnel parameters")
+  @APIResponse(
+      responseCode = "403",
+      description = "A registration token that is not this target's")
+  @APIResponse(responseCode = "404", description = "No such node, or it has no active peer")
+  @APIResponse(responseCode = "409", description = "No private edge has announced itself")
+  @APIResponse(responseCode = "503", description = "qits-system could not be asked")
+  public TunnelDto tunnel(@PathParam("targetId") UUID targetId) {
+    if (identity.hasRole(Roles.TARGET_RUNNER_REGISTRATION)
+        && READ.stream().noneMatch(identity::hasRole)) {
+      // The same check as the join: only this target's token reads its answer.
+      registrations.targetName(targetId, Callers.subject(identity));
+    }
+    registry.node(targetId);
+    NaPeer peer =
+        registry
+            .activePeerOf(targetId)
+            .orElseThrow(() -> NetworkAccessException.notFound("node " + targetId + " has no active peer"));
+    NaPrivateEdge edge =
+        registry.privateEdge().orElseThrow(() -> NetworkAccessException.conflict(PeersResource.NO_EDGE));
+    registry.servedConfig(peer.id, edge);
+    return new TunnelDto(peer.id, peer.tunnelIp, EdgeDto.of(edge));
+  }
+
+  /** The read set: callers that read every node anyway, so no target check applies. */
+  private static final java.util.Set<String> READ =
+      java.util.Set.of(
+          Roles.ADMIN, Roles.ADMIN_AGENT, Roles.DESK_ADMIN, Roles.DESK, Roles.AGENT, Roles.SYSTEM);
+
+  @GET
   @Path("/qits-node-tunnel")
   @Produces(MediaType.APPLICATION_OCTET_STREAM)
   @RolesAllowed({

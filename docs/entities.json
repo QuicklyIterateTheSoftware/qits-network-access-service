@@ -11,6 +11,12 @@
       "knownGap" : null,
       "dtos" : [
         {
+          "type" : "eu.wohlben.qits.networkaccess.api.NetworkAccessWire$EdgeDto",
+          "kind" : "via",
+          "via" : "eu.wohlben.qits.networkaccess.api.NetworkAccessWire$TunnelDto",
+          "site" : "TunnelDto.edge()"
+        },
+        {
           "type" : "eu.wohlben.qits.networkaccess.api.NetworkAccessWire$NodeDto",
           "kind" : "factory",
           "via" : null,
@@ -21,6 +27,12 @@
           "kind" : "via",
           "via" : "eu.wohlben.qits.networkaccess.api.NetworkAccessWire$NodeDto",
           "site" : "NodeDto.peer()"
+        },
+        {
+          "type" : "eu.wohlben.qits.networkaccess.api.NetworkAccessWire$TunnelDto",
+          "kind" : "assembler",
+          "via" : null,
+          "site" : "NodesResource.tunnel(UUID)"
         }
       ],
       "operations" : [
@@ -41,6 +53,14 @@
           "cardinality" : "single"
         },
         {
+          "operationId" : "getNodeTunnelAnswer",
+          "method" : "GET",
+          "path" : "/nodes/{targetId}/tunnel",
+          "dto" : "eu.wohlben.qits.networkaccess.api.NetworkAccessWire$EdgeDto",
+          "kind" : "returns",
+          "cardinality" : "single"
+        },
+        {
           "operationId" : "getNodes",
           "method" : "GET",
           "path" : "/nodes",
@@ -57,12 +77,28 @@
           "cardinality" : "single"
         },
         {
+          "operationId" : "getPeerTunnel",
+          "method" : "GET",
+          "path" : "/peers/{peerId}/tunnel",
+          "dto" : "eu.wohlben.qits.networkaccess.api.NetworkAccessWire$EdgeDto",
+          "kind" : "returns",
+          "cardinality" : "single"
+        },
+        {
           "operationId" : "getPeers",
           "method" : "GET",
           "path" : "/peers",
           "dto" : "eu.wohlben.qits.networkaccess.api.NetworkAccessWire$PeerDto",
           "kind" : "returns",
           "cardinality" : "collection"
+        },
+        {
+          "operationId" : "joinNode",
+          "method" : "POST",
+          "path" : "/nodes/{targetId}/join",
+          "dto" : "eu.wohlben.qits.networkaccess.api.NetworkAccessWire$EdgeDto",
+          "kind" : "returns",
+          "cardinality" : "single"
         },
         {
           "operationId" : "revokePeer",
@@ -141,6 +177,14 @@
           "method" : "GET",
           "path" : "/nodes/{targetId}",
           "dto" : "eu.wohlben.qits.networkaccess.api.NetworkAccessWire$NodeDto",
+          "kind" : "returns",
+          "cardinality" : "single"
+        },
+        {
+          "operationId" : "getNodeTunnelAnswer",
+          "method" : "GET",
+          "path" : "/nodes/{targetId}/tunnel",
+          "dto" : "eu.wohlben.qits.networkaccess.api.NetworkAccessWire$EdgeDto",
           "kind" : "returns",
           "cardinality" : "single"
         },
@@ -247,6 +291,14 @@
           "method" : "GET",
           "path" : "/nodes/{targetId}",
           "dto" : "eu.wohlben.qits.networkaccess.api.NetworkAccessWire$NodeDto",
+          "kind" : "returns",
+          "cardinality" : "single"
+        },
+        {
+          "operationId" : "getNodeTunnelAnswer",
+          "method" : "GET",
+          "path" : "/nodes/{targetId}/tunnel",
+          "dto" : "eu.wohlben.qits.networkaccess.api.NetworkAccessWire$EdgeDto",
           "kind" : "returns",
           "cardinality" : "single"
         },

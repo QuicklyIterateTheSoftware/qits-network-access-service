@@ -45,6 +45,7 @@ class RoleMatrixTest {
           new String[] {"GET", API + "/peers/" + PEER + "/tunnel"},
           new String[] {"GET", API + "/nodes"},
           new String[] {"GET", API + "/nodes/" + TARGET},
+          new String[] {"GET", API + "/nodes/" + TARGET + "/tunnel"},
           new String[] {"GET", API + "/nodes/qits-node-tunnel"},
           new String[] {"GET", API + "/companion"},
           new String[] {"GET", API + "/private-edge"});
