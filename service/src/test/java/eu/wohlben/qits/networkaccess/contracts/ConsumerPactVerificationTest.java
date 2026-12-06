@@ -13,6 +13,7 @@ import au.com.dius.pact.provider.junitsupport.State;
 import au.com.dius.pact.provider.junitsupport.loader.PactSource;
 import io.quarkus.test.common.http.TestHTTPResource;
 import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.security.TestIdentityAssociation;
 import io.quarkus.test.security.TestSecurity;
 import jakarta.inject.Inject;
 import java.net.URL;
@@ -31,15 +32,16 @@ import org.junit.jupiter.api.extension.ExtendWith;
  * dependency and {@link ClasspathPactLoader} finds it. Today: qits-landing-app's and
  * qits-platform-access-monorepo's.
  *
- * <p>Each interaction runs over real HTTP as an operator holding {@code qits:admin} and {@code
- * qits:system}. Every {@code
+ * <p>Each interaction runs over real HTTP as an operator holding {@code qits:admin}; the gateway's
+ * (consumer {@value #GATEWAY_CONSUMER}) as the gateway's own service client, the one caller its
+ * report API admits. Every {@code
  * @State} method delegates to {@link ProviderStates}; {@link #target} fails an unknown state, and an
  * interaction without {@code comments.references.qits-call} or {@code qits-trigger}.
  */
 @QuarkusTest
 @Provider(ConsumerPactVerificationTest.PROVIDER)
 @PactSource(ClasspathPactLoader.class)
-@TestSecurity(user = ProviderStates.OPERATOR, roles = {"qits:admin", "qits:system"})
+@TestSecurity(user = ProviderStates.OPERATOR, roles = "qits:admin")
 class ConsumerPactVerificationTest {
 
   /** The provider's name in a pact: the repository name, not the application name. */
@@ -50,7 +52,12 @@ class ConsumerPactVerificationTest {
     System.setProperty("pact_do_not_track", "true");
   }
 
+  /** The gateway's repository name, as its pact names the consumer. */
+  static final String GATEWAY_CONSUMER = "qits-gateway-service";
+
   @Inject ProviderStates states;
+
+  @Inject TestIdentityAssociation identities;
 
   @TestHTTPResource("/")
   URL base;
@@ -61,6 +68,9 @@ class ConsumerPactVerificationTest {
       return; // No pact: nothing to target.
     }
     String consumer = pact.getConsumer().getName();
+    if (GATEWAY_CONSUMER.equals(consumer)) {
+      identities.setTestIdentity(ProviderStates.serviceClient(ProviderStates.GATEWAY));
+    }
     for (ProviderState state : interaction.getProviderStates()) {
       if (!states.names().contains(state.getName())) {
         fail(

@@ -17,7 +17,7 @@ public final class RoutedCidrs {
     if (column == null || column.isBlank()) {
       return List.of();
     }
-    return Arrays.stream(column.split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList();
+    return Arrays.stream(column.split(",")).filter(s -> !s.isEmpty()).toList();
   }
 
   /** The list as the stored column; null for none. */
@@ -41,7 +41,7 @@ public final class RoutedCidrs {
     List<String> out = new ArrayList<>();
     List<long[]> seen = new ArrayList<>();
     for (String cidr : cidrs) {
-      long[] net = cidr == null ? null : parse(cidr.trim());
+      long[] net = parse(cidr);
       if (net == null) {
         problems.add(cidr + " is not an IPv4 network in CIDR form (/8 to /32)");
         continue;
@@ -68,8 +68,11 @@ public final class RoutedCidrs {
     if (cidr == null) {
       return null;
     }
+    if (!cidr.matches("[0-9]{1,3}(\\.[0-9]{1,3}){3}/[0-9]{1,2}")) {
+      return null;
+    }
     String[] parts = cidr.split("/", -1);
-    if (parts.length != 2 || !parts[1].matches("[0-9]{1,2}")) {
+    if (parts.length != 2) {
       return null;
     }
     int prefix = Integer.parseInt(parts[1]);

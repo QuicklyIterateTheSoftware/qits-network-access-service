@@ -171,6 +171,21 @@ public final class NetworkAccessWire {
    */
   public record CompanionDto(String image, String version, String entrypoint, String user) {}
 
+  /** One ACTIVE peer as an edge holds it: what a WireGuard device needs, and the flow log's labels. */
+  public record EdgePeerDto(UUID peerId, String kind, String name, String publicKey, String tunnelIp) {
+
+    static EdgePeerDto of(NaPeer peer) {
+      return new EdgePeerDto(peer.id, peer.kind.name(), peer.name, peer.publicKey, peer.tunnelIp);
+    }
+  }
+
+  /**
+   * {@code GET /private-edges/{application}/peers}: every ACTIVE peer, by id, and the revision of
+   * that set (a hash of it). Asked again with {@code after=<revision>}, the same revision means
+   * nothing changed.
+   */
+  public record EdgePeersDto(String revision, List<EdgePeerDto> peers) {}
+
   /** Every refusal's body. */
   public record ErrorBody(String message) {}
 }

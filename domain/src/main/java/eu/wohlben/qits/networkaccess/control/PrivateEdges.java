@@ -11,12 +11,20 @@ import java.util.UUID;
 import org.jboss.logging.Logger;
 
 /**
- * What each private edge last announced about itself ({@code PrivateEdgeAnnounced}, published by
- * {@code qits-edge-private}), or reported through {@code PUT /private-edges/{application}} (the
- * gateway, qits-3259): one {@code na_private_edge} row per edge application, replaced only by a
- * strictly newer announcement or report. The newest by the frame's {@code occurredAt} (a report's
- * {@code reportedAt}) wins, so a replay from the epoch, or an old frame arriving late, never rolls
- * the endpoint back.
+ * What each private edge last said about itself: one {@code na_private_edge} row per edge
+ * application, written by one of two paths.
+ *
+ * <ul>
+ *   <li>{@link #announce}: a {@code PrivateEdgeAnnounced} frame of {@code qits-edge-private}. The
+ *       row is replaced only by a strictly newer frame by {@code occurredAt}, so a replay from the
+ *       epoch, or an old frame arriving late, never rolls the endpoint back. A time ahead of this
+ *       server's clock is taken as now, so a frame from the future cannot shut out later ones.
+ *   <li>{@link #report}: {@code PUT /private-edges/{application}} (the gateway, qits-3259). Its time
+ *       is this server's clock, never the caller's; the caller's {@code reportedAt} is only logged.
+ * </ul>
+ *
+ * <p>Each path writes every column, so a row never keeps a field the other path set: an
+ * announcement clears {@code routed_cidrs}. Both refuse a value {@link EdgeFields} does not accept.
  */
 @ApplicationScoped
 public class PrivateEdges {
@@ -37,11 +45,25 @@ public class PrivateEdges {
       int mtu,
       String domain,
       Instant announcedAt,
-      UUID eventId) {}
+      UUID eventId) {
+
+    /** Every problem with the announcement's values; empty when it may be stored. */
+    public List<String> problems() {
+      List<String> problems =
+          new java.util.ArrayList<>(
+              EdgeFields.problems(
+                  publicKey, publicAddress, listenPort, tunnelAddress, tunnelCidr, dnsAddress, mtu,
+                  domain));
+      if (!PeerValidation.isName(application)) {
+        problems.add("the application is not a DNS label");
+      }
+      return problems;
+    }
+  }
 
   /**
    * One report ({@code PUT /private-edges/{application}}), as the API read it. {@code routedCidrs}
-   * and {@code reportedAt} may be null: none routed, and the time of the call.
+   * and {@code reportedAt} may be null; {@code reportedAt} is information only.
    */
   public record Report(
       String application,
@@ -57,126 +79,78 @@ public class PrivateEdges {
       Instant reportedAt) {}
 
   /**
-   * Validates and stores {@code report}, unless the row already holds an announcement or report
-   * newer than it. A report equal in time to the stored one replaces it, so the gateway may repeat
-   * itself.
+   * Validates and stores {@code report} at this server's time.
    *
-   * @return whether the row was written
    * @throws NetworkAccessException 400 naming every field that is missing or wrong
    */
   @Transactional
-  public boolean report(Report report) {
-    List<String> routed = validate(report);
-    Instant at =
-        (report.reportedAt() == null ? Instant.now(clock) : report.reportedAt())
-            .truncatedTo(ChronoUnit.MICROS);
-    NaPrivateEdge edge = NaPrivateEdge.findById(report.application());
-    if (edge != null && edge.announcedAt.isAfter(at)) {
-      LOG.infof(
-          "the private edge %s reported for %s, older than its stored %s; kept the stored one",
-          report.application(), at, edge.announcedAt);
-      return false;
-    }
-    boolean fresh = edge == null;
-    if (fresh) {
-      edge = new NaPrivateEdge();
-      edge.application = report.application();
-    }
-    edge.publicKey = report.publicKey();
-    edge.publicAddress = report.publicAddress().trim();
-    edge.listenPort = report.listenPort();
-    edge.tunnelAddress = report.tunnelAddress().trim();
-    edge.tunnelCidr = report.tunnelCidr().trim();
-    edge.dnsAddress = report.dnsAddress().trim();
-    edge.mtu = report.mtu();
-    edge.domain = report.domain().trim();
-    edge.routedCidrs = RoutedCidrs.column(routed);
-    edge.announcedAt = at;
-    edge.eventId = null;
-    if (fresh) {
-      edge.persist();
-    }
-    LOG.infof(
-        "the private edge %s reported %s:%d, routing %s",
-        edge.application,
-        edge.publicAddress,
-        edge.listenPort,
-        routed.isEmpty() ? "nothing beyond its address" : String.join(", ", routed));
-    return true;
-  }
-
-  /** Every field of a report checked; the routed CIDRs normalised. */
-  private static List<String> validate(Report r) {
-    List<String> problems = new java.util.ArrayList<>();
-    if (!PeerValidation.isName(r.application())) {
+  public void report(Report report) {
+    List<String> problems =
+        new java.util.ArrayList<>(
+            EdgeFields.problems(
+                report.publicKey(),
+                report.publicAddress(),
+                report.listenPort(),
+                report.tunnelAddress(),
+                report.tunnelCidr(),
+                report.dnsAddress(),
+                report.mtu(),
+                report.domain()));
+    if (!PeerValidation.isName(report.application())) {
       problems.add("the application is not a DNS label");
-    }
-    try {
-      PeerValidation.publicKey(r.publicKey());
-    } catch (NetworkAccessException e) {
-      problems.add("publicKey: " + e.getMessage());
-    }
-    if (blank(r.publicAddress())) {
-      problems.add("no publicAddress");
-    }
-    if (r.listenPort() == null || r.listenPort() < 1 || r.listenPort() > 65535) {
-      problems.add("listenPort is not a port");
-    }
-    if (r.mtu() == null || r.mtu() < 576 || r.mtu() > 9000) {
-      problems.add("mtu is not 576 to 9000");
-    }
-    if (blank(r.domain())) {
-      problems.add("no domain");
-    }
-    TunnelNetwork tunnel = null;
-    try {
-      tunnel = TunnelNetwork.parse(String.valueOf(r.tunnelCidr()), 1);
-    } catch (IllegalArgumentException e) {
-      problems.add("tunnelCidr is not an IPv4 network in CIDR form");
-    }
-    for (String[] field :
-        new String[][] {{"tunnelAddress", r.tunnelAddress()}, {"dnsAddress", r.dnsAddress()}}) {
-      try {
-        int address = TunnelNetwork.parseAddress(String.valueOf(field[1]));
-        if (tunnel != null && !inside(tunnel, address)) {
-          problems.add(field[0] + " is outside tunnelCidr");
-        }
-      } catch (IllegalArgumentException e) {
-        problems.add(field[0] + " is not an IPv4 address");
-      }
     }
     if (!problems.isEmpty()) {
       throw NetworkAccessException.badRequest(
           "the report is unusable: " + String.join("; ", problems));
     }
-    return RoutedCidrs.validate(r.routedCidrs(), tunnel.cidr());
-  }
-
-  private static boolean inside(TunnelNetwork tunnel, int address) {
-    int mask = -1 << (32 - tunnel.prefix());
-    return (address & mask) == tunnel.network();
-  }
-
-  private static boolean blank(String value) {
-    return value == null || value.isBlank();
+    List<String> routed = RoutedCidrs.validate(report.routedCidrs(), report.tunnelCidr());
+    NaPrivateEdge edge = row(report.application());
+    edge.publicKey = report.publicKey();
+    edge.publicAddress = report.publicAddress();
+    edge.listenPort = report.listenPort();
+    edge.tunnelAddress = report.tunnelAddress();
+    edge.tunnelCidr = report.tunnelCidr();
+    edge.dnsAddress = report.dnsAddress();
+    edge.mtu = report.mtu();
+    edge.domain = report.domain();
+    edge.routedCidrs = RoutedCidrs.column(routed);
+    edge.announcedAt = now();
+    edge.eventId = null;
+    save(edge);
+    LOG.infof(
+        "the private edge %s reported %s:%d (its reportedAt %s), routing %s",
+        edge.application,
+        edge.publicAddress,
+        edge.listenPort,
+        report.reportedAt(),
+        routed.isEmpty() ? "nothing beyond its address" : String.join(", ", routed));
   }
 
   /**
-   * Stores {@code announcement} unless the row already holds one at least as new.
+   * Stores {@code announcement} unless the row already holds one at least as new, or a value of it
+   * is unusable (logged; the frame is settled unhandled). Its time is capped at now.
    *
    * @return whether the row was written
    */
   @Transactional
   public boolean announce(Announcement announcement) {
-    NaPrivateEdge edge = NaPrivateEdge.findById(announcement.application());
-    if (edge != null && !announcement.announcedAt().isAfter(edge.announcedAt)) {
+    List<String> problems = announcement.problems();
+    if (!problems.isEmpty()) {
+      LOG.warnf(
+          "the announcement of %s (event %s) is unusable and not stored: %s",
+          announcement.application(), announcement.eventId(), String.join("; ", problems));
       return false;
     }
-    boolean fresh = edge == null;
-    if (fresh) {
-      edge = new NaPrivateEdge();
-      edge.application = announcement.application();
+    Instant now = now();
+    Instant at =
+        announcement.announcedAt().isAfter(now)
+            ? now
+            : announcement.announcedAt().truncatedTo(ChronoUnit.MICROS);
+    NaPrivateEdge stored = NaPrivateEdge.findById(announcement.application());
+    if (stored != null && !at.isAfter(stored.announcedAt)) {
+      return false;
     }
+    NaPrivateEdge edge = row(announcement.application());
     edge.publicKey = announcement.publicKey();
     edge.publicAddress = announcement.publicAddress();
     edge.listenPort = announcement.listenPort();
@@ -185,11 +159,11 @@ public class PrivateEdges {
     edge.dnsAddress = announcement.dnsAddress();
     edge.mtu = announcement.mtu();
     edge.domain = announcement.domain();
-    edge.announcedAt = announcement.announcedAt();
+    // An announcement names no routed networks: none survive from a report.
+    edge.routedCidrs = null;
+    edge.announcedAt = at;
     edge.eventId = announcement.eventId();
-    if (fresh) {
-      edge.persist();
-    }
+    save(edge);
     LOG.infof(
         "the private edge %s announced %s:%d (event %s)",
         edge.application,
@@ -197,5 +171,25 @@ public class PrivateEdges {
         edge.listenPort,
         edge.eventId);
     return true;
+  }
+
+  private static NaPrivateEdge row(String application) {
+    NaPrivateEdge edge = NaPrivateEdge.findById(application);
+    if (edge == null) {
+      edge = new NaPrivateEdge();
+      edge.application = application;
+    }
+    return edge;
+  }
+
+  private static void save(NaPrivateEdge edge) {
+    if (!edge.isPersistent()) {
+      edge.persist();
+    }
+  }
+
+  private Instant now() {
+    // Microseconds, which is what timestamptz keeps.
+    return Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
   }
 }

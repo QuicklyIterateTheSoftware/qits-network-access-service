@@ -2,6 +2,7 @@ package eu.wohlben.qits.networkaccess.control;
 
 import eu.wohlben.qits.networkaccess.entity.NaPeer;
 import eu.wohlben.qits.networkaccess.entity.NaPrivateEdge;
+import java.util.List;
 
 /**
  * The WireGuard config of one peer, for clients outside the qits CLI, in two renderings.
@@ -43,6 +44,7 @@ public final class PeerConfig {
 
   /** The {@code wg-quick} config: split DNS in PostUp and PreDown, no {@code DNS =} line. */
   public static String render(NaPeer peer, NaPrivateEdge edge) {
+    guard(peer, edge);
     return "# qits network access: "
         + peer.name
         + " ("
@@ -85,6 +87,7 @@ public final class PeerConfig {
 
   /** The WireGuard apps' config: a {@code DNS =} line, no PostUp or PreDown, no Linux hint. */
   public static String renderApp(NaPeer peer, NaPrivateEdge edge) {
+    guard(peer, edge);
     return "# qits network access: "
         + peer.name
         + " ("
@@ -118,5 +121,20 @@ public final class PeerConfig {
         + "AllowedIPs = "
         + edge.dnsAddress
         + "/32\n";
+  }
+
+  /**
+   * The second guard (qits-3259): every stored value is checked again before it reaches a config,
+   * where the domain and the DNS address stand in a wg-quick {@code PostUp} shell line. A row that
+   * fails is 409, never rendered.
+   */
+  static void guard(NaPeer peer, NaPrivateEdge edge) {
+    List<String> problems = EdgeFields.problems(edge);
+    if (!problems.isEmpty()
+        || !PeerValidation.isName(peer.name)
+        || EdgeFields.ipv4(peer.tunnelIp) == null) {
+      throw NetworkAccessException.conflict(
+          "the stored private edge or peer is unusable; no config is rendered");
+    }
   }
 }

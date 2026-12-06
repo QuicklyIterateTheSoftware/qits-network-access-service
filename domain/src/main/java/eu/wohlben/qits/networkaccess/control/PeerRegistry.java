@@ -64,6 +64,8 @@ public class PeerRegistry {
 
   @Inject UserNames userNames;
 
+  @Inject PeerChanges changes;
+
   Clock clock = Clock.systemUTC();
 
   // --- reads ----------------------------------------------------------------------------------
@@ -151,6 +153,32 @@ public class PeerRegistry {
         .firstResultOptional();
   }
 
+  /** The ACTIVE peers, by id, and their revision. */
+  public record ActiveSet(String revision, List<NaPeer> peers) {}
+
+  /**
+   * The ACTIVE peers an edge must hold, by id, with their revision: a hash of every field the
+   * answer carries, so two reads of the same set give the same revision on any replica.
+   */
+  @Transactional
+  public ActiveSet activeSet() {
+    List<NaPeer> peers =
+        NaPeer.<NaPeer>find("status", Sort.ascending("id"), PeerStatus.ACTIVE).list();
+    java.security.MessageDigest sha256;
+    try {
+      sha256 = java.security.MessageDigest.getInstance("SHA-256");
+    } catch (java.security.NoSuchAlgorithmException e) {
+      throw new IllegalStateException(e);
+    }
+    for (NaPeer peer : peers) {
+      String line =
+          peer.id + "|" + peer.kind + "|" + peer.name + "|" + peer.publicKey + "|" + peer.tunnelIp + "\n";
+      sha256.update(line.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+    String revision = java.util.HexFormat.of().formatHex(sha256.digest(), 0, 16);
+    return new ActiveSet(revision, peers);
+  }
+
   // --- writes ---------------------------------------------------------------------------------
 
   /**
@@ -209,6 +237,7 @@ public class PeerRegistry {
     peer.persist();
     NaPeer.flush();
     bus.publish(registered(peer, ownerName, null));
+    changes.afterCommit();
     return peer;
   }
 
@@ -225,6 +254,7 @@ public class PeerRegistry {
     markRevoked(peer, caller, reason);
     NaPeer.flush();
     bus.publish(revoked(peer));
+    changes.afterCommit();
     LOG.infof("%s revoked the peer %s (%s)", caller, peer.id, reason);
     return peer;
   }
@@ -327,6 +357,7 @@ public class PeerRegistry {
     peer.persist();
     NaPeer.flush();
     bus.publish(registered(peer, null, node.name));
+    changes.afterCommit();
     return peer;
   }
 

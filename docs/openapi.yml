@@ -45,6 +45,28 @@ components:
           type: array
           items:
             type: string
+    EdgePeerDto:
+      type: object
+      properties:
+        peerId:
+          $ref: "#/components/schemas/UUID"
+        kind:
+          type: string
+        name:
+          type: string
+        publicKey:
+          type: string
+        tunnelIp:
+          type: string
+    EdgePeersDto:
+      type: object
+      properties:
+        revision:
+          type: string
+        peers:
+          type: array
+          items:
+            $ref: "#/components/schemas/EdgePeerDto"
     Instant:
       type: string
       format: date-time
@@ -626,9 +648,48 @@ paths:
         required: true
       responses:
         "204":
-          description: "Stored, or older than the stored one"
+          description: Stored
         "400":
           description: A field missing or wrong
+        "403":
+          description: "The caller is not the application's own service client, or\
+            \ acts for another"
+        "401":
+          description: Not Authorized
+      tags:
+      - Private Edges Resource
+      security:
+      - SecurityScheme:
+        - qits:system
+  /network-access/api/private-edges/{application}/peers:
+    get:
+      summary: "The ACTIVE peers an edge must hold, and their revision; with after=<revision>,\
+        \ waits up to wait (at most 30s) for the set to change"
+      operationId: getEdgePeers
+      parameters:
+      - name: application
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: after
+        in: query
+        schema:
+          type: string
+      - name: wait
+        in: query
+        schema:
+          type: string
+      responses:
+        "200":
+          description: The peers and their revision; the same revision after the wait
+            is no change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EdgePeersDto"
+        "400":
+          description: A bad application or wait
         "401":
           description: Not Authorized
         "403":

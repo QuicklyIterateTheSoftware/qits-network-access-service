@@ -110,9 +110,22 @@ free again at once.
 
 **Which edge.** Configs and tunnel answers use the `qits-gateway` row when the gateway has
 reported, however old it is; else the newest row by `announced_at`. A report is validated: the
-addresses are IPv4 inside `tunnelCidr`, and each routed CIDR is an IPv4 network (/8 to /32) that
-overlaps neither the tunnel network nor another routed one. Until the gateway reports, nothing
+addresses are IPv4 inside `tunnelCidr`, `domain` is a DNS name, `publicAddress` an IP literal or
+a host name, and each routed CIDR is an IPv4 network (/8 to /32) that overlaps neither the tunnel
+network nor another routed one. No value may hold whitespace, a control character, `;`, `#` or `=`
+(the key is strict base64 instead), because the values reach configs and a wg-quick `PostUp`
+line. A `PrivateEdgeAnnounced` frame is checked the same way and settled unstored when it fails,
+its time is capped at now, and it clears the row's routed networks. `PeerConfig` checks the stored
+row again and answers 409 rather than render a bad value. Until the gateway reports, nothing
 changes.
+
+**Who may report.** Only the application's own service client: subject `<env>-<application>`
+with the groups `qits:system` and `clients/<subject>` (qits-auth-core's `WorkloadPrincipal`), and
+no `act` claim. The application comes from the path; nothing is configured.
+
+**The peer poll** answers within a second of a change: a write signals the waiting polls after
+its commit (`PeerChanges`), and a waiting poll reads again every second, which catches a change
+another replica made. The revision is a hash of the answer's fields, the same on every replica.
 
 A device's **owner** is the caller's `sub`: for a person, the idp user id that `UserDeleted` names;
 for a desk or a service, that client's id, which no `UserDeleted` matches (revoked by hand only).
@@ -134,7 +147,8 @@ for a desk or a service, that client's id, which no `UserDeleted` matches (revok
 | `GET /nodes/qits-node-tunnel` | `application/octet-stream`, the static helper a node's install line runs; `ETag` is its SHA-256, `X-Qits-Version` this service's version, a matching `If-None-Match` is 304 | read, `qits:target-runner-registration`, or `qits:target-runner` (the node's system runner keeps the helper current, qits-2385) |
 | `GET /companion` | `{image: "registry.qits.<domain>/qits/qits-network-access", version, entrypoint: "/work/companion/qits-access-companion", user: "65532:65532"}`, this service's own image and version | read |
 | `GET /private-edge` | the edge configs are rendered against (below), or 404; `routedCidrs` only when it routes networks | read |
-| `PUT /private-edges/{application}` `{publicKey, publicAddress, listenPort, tunnelAddress, tunnelCidr, dnsAddress, mtu, domain, routedCidrs, reportedAt}` | 204, stored unless the stored row is newer; 400 a field missing or wrong | `qits:system` |
+| `PUT /private-edges/{application}` `{publicKey, publicAddress, listenPort, tunnelAddress, tunnelCidr, dnsAddress, mtu, domain, routedCidrs, reportedAt}` | 204, stored at this server's time (`reportedAt` is only logged); 400 a field missing or wrong; 403 a caller that is not the application's own service client | `qits:system`, as `<env>-<application>` |
+| `GET /private-edges/{application}/peers?after=<revision>&wait=25s` | `{revision, peers: [{peerId, kind, name, publicKey, tunnelIp}]}`, the ACTIVE peers by id; with `after` equal to the current revision it waits up to `wait` (at most 30 s) for a change, and the same revision after the wait means none | `qits:system` |
 
 - **read**: `qits:admin`, `qits:admin-agent`, `qits:desk-admin`, `qits:desk`, `qits:agent`,
   `qits:system`. A config holds no secret, so it is a read.

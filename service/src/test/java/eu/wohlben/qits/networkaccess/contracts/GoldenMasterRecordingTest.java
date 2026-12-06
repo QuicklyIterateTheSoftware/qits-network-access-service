@@ -10,6 +10,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.node.TextNode;
 import eu.wohlben.qits.networkaccess.support.Fixtures;
 import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.security.TestIdentityAssociation;
 import io.quarkus.test.security.TestSecurity;
 import io.restassured.response.Response;
 import jakarta.inject.Inject;
@@ -35,8 +36,8 @@ import org.junit.jupiter.api.Test;
  * CLI's pacts) and {@code @qits/network-access-golden-masters} (the landing app's).
  *
  * <p>For each (state, operation) pair in {@link #INTERACTIONS} it runs the state ({@link
- * ProviderStates}), calls the operation as the operator holding {@code qits:admin} and {@code
- * qits:system} (the gateway's APIs admit only the latter), freezes ids and
+ * ProviderStates}), calls the operation as the operator holding {@code qits:admin} (the gateway's
+ * two APIs as the gateway's own service client, {@link #GATEWAY_CALLS}), freezes ids and
  * instants ({@link Freezer}) and renders {@code golden-masters/<state-slug>/<operationId>.json}; then
  * {@code golden-masters/index.json} (format version 1). A {@code text/plain} answer (either
  * config) is recorded as one JSON string, as qits-system records its install script, and so is the
@@ -50,7 +51,7 @@ import org.junit.jupiter.api.Test;
  * committed {@code .json} no interaction produces any more; {@code -Dgolden.update=true} rewrites.
  */
 @QuarkusTest
-@TestSecurity(user = ProviderStates.OPERATOR, roles = {"qits:admin", "qits:system"})
+@TestSecurity(user = ProviderStates.OPERATOR, roles = "qits:admin")
 class GoldenMasterRecordingTest {
 
   static final int FORMAT_VERSION = 1;
@@ -92,6 +93,13 @@ class GoldenMasterRecordingTest {
                   + "\"routedCidrs\":[\"10.231.0.0/20\"],"
                   + "\"reportedAt\":\"2026-12-01T10:00:00Z\"}",
               204),
+          new Interaction(
+              ProviderStates.A_DEVICE_PEER,
+              "getEdgePeers",
+              "GET",
+              API + "/private-edges/qits-gateway/peers",
+              null,
+              200),
           new Interaction(
               ProviderStates.AN_ANNOUNCED_PRIVATE_EDGE,
               "getCompanion",
@@ -154,7 +162,12 @@ class GoldenMasterRecordingTest {
 
   private static final Pattern TEMPLATE_PARAM = Pattern.compile("\\{([^}]+)}");
 
+  /** The gateway's APIs, recorded as the gateway's own service client instead of the operator. */
+  static final Set<String> GATEWAY_CALLS = Set.of("reportPrivateEdge", "getEdgePeers");
+
   @Inject ProviderStates states;
+
+  @Inject TestIdentityAssociation identities;
 
   @BeforeEach
   void quietBus() {
@@ -175,7 +188,18 @@ class GoldenMasterRecordingTest {
     for (Interaction interaction : INTERACTIONS) {
       String slug = ProviderStates.slug(interaction.state());
       ProviderStates.Setup setup = states.setUp(interaction.state());
-      Recorded recorded = record(interaction, setup, committed.getOrDefault(slug, Map.of()));
+      Recorded recorded;
+      if (GATEWAY_CALLS.contains(interaction.operationId())) {
+        var operator = identities.getTestIdentity();
+        identities.setTestIdentity(ProviderStates.serviceClient(ProviderStates.GATEWAY));
+        try {
+          recorded = record(interaction, setup, committed.getOrDefault(slug, Map.of()));
+        } finally {
+          identities.setTestIdentity(operator);
+        }
+      } else {
+        recorded = record(interaction, setup, committed.getOrDefault(slug, Map.of()));
+      }
       String file = slug + "/" + interaction.operationId() + ".json";
 
       ObjectNode state = indexStates.get(slug);

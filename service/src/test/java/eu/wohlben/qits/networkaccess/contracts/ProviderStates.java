@@ -1,6 +1,9 @@
 package eu.wohlben.qits.networkaccess.contracts;
 
 import eu.wohlben.qits.networkaccess.support.Fixtures;
+import io.quarkus.security.runtime.QuarkusPrincipal;
+import io.quarkus.security.runtime.QuarkusSecurityIdentity;
+import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.util.Collections;
@@ -44,6 +47,23 @@ public class ProviderStates {
   static final UUID JOINING_TARGET = UUID.fromString("6e5d4c3b-2a19-4f8e-b7d6-c5b4a3928170");
 
   static final UUID NODE_PEER = UUID.fromString("9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d");
+
+  /** The gateway's application: its report and peer poll are recorded as its own client. */
+  public static final String GATEWAY = "qits-gateway";
+
+  /**
+   * {@code application}'s own service client in the suite's environment ({@code dev}): subject
+   * {@code dev-<application>}, groups {@code qits:system} and {@code clients/<subject>}. Only that
+   * caller may report the application's edge.
+   */
+  public static SecurityIdentity serviceClient(String application) {
+    String subject = "dev-" + application;
+    return QuarkusSecurityIdentity.builder()
+        .setPrincipal(new QuarkusPrincipal(subject))
+        .addRole("qits:system")
+        .addRole("clients/" + subject)
+        .build();
+  }
 
   /** What a state hands back: its parameters, keys sorted, and no unique tokens. */
   public record Setup(Map<String, String> params) {

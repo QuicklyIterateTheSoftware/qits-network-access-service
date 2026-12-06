@@ -84,6 +84,7 @@ class RoleMatrixTest {
         .put(API + "/private-edges/qits-gateway")
         .then()
         .statusCode(401);
+    given().get(API + "/private-edges/qits-gateway/peers").then().statusCode(401);
   }
 
   @Test
