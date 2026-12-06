@@ -11,7 +11,7 @@ import (
 )
 
 func TestTheRouteMessageIsADestinationThirtyTwoOutOfTheLink(t *testing.T) {
-	m := routeMessage(3, 42, netip.MustParseAddr("100.96.0.1"))
+	m := routeMessage(3, 42, netip.MustParsePrefix("100.96.0.1/32"))
 	if got := binary.NativeEndian.Uint32(m[0:4]); int(got) != len(m) {
 		t.Fatalf("nlmsg_len %d, message %d bytes", got, len(m))
 	}
@@ -29,6 +29,18 @@ func TestTheRouteMessageIsADestinationThirtyTwoOutOfTheLink(t *testing.T) {
 	}
 	if binary.NativeEndian.Uint16(attrs[10:12]) != unix.RTA_OIF || binary.NativeEndian.Uint32(attrs[12:16]) != 42 {
 		t.Fatalf("second attribute % x", attrs[8:16])
+	}
+}
+
+func TestARoutedNetworkKeepsItsPrefixLength(t *testing.T) {
+	m := routeMessage(4, 42, netip.MustParsePrefix("10.231.0.0/20"))
+	rt := m[unix.SizeofNlMsghdr:]
+	if rt[1] != 20 {
+		t.Fatalf("destination length %d, want 20", rt[1])
+	}
+	attrs := rt[unix.SizeofRtMsg:]
+	if binary.NativeEndian.Uint16(attrs[2:4]) != unix.RTA_DST || [4]byte(attrs[4:8]) != [4]byte{10, 231, 0, 0} {
+		t.Fatalf("first attribute % x", attrs[:8])
 	}
 }
 

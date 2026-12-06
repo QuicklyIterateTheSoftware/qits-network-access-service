@@ -112,6 +112,14 @@ func NewProxy(t tunnel.Tunnel, endpoint string, tun *Tunnel, advertise string, l
 	if err != nil {
 		return nil, err
 	}
+	var routed []netip.Prefix
+	for _, cidr := range t.Edge.RoutedCIDRs {
+		p, err := netip.ParsePrefix(cidr)
+		if err != nil {
+			return nil, err
+		}
+		routed = append(routed, p.Masked())
+	}
 	direct := &net.Dialer{}
 	return &Proxy{
 		PeerID:       t.PeerID,
@@ -119,6 +127,7 @@ func NewProxy(t tunnel.Tunnel, endpoint string, tun *Tunnel, advertise string, l
 		Endpoint:     endpoint,
 		Zone:         t.Edge.Domain,
 		TunnelCIDR:   cidr.Masked(),
+		Routed:       routed,
 		Advertise:    advertise,
 		TunnelLookup: tun.Lookup,
 		TunnelDial:   tun.Net.DialContext,

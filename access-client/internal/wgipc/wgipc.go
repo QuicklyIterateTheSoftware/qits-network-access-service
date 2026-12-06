@@ -1,7 +1,7 @@
 // Package wgipc renders the WireGuard UAPI text (wireguard-go's Device.IpcSet) for a tunnel: this
-// device's private key and the private edge as its one peer, allowed only the edge's DNS address.
-// The edge is a /32 on purpose: a client reaches the platform's private names through it and
-// nothing else.
+// device's private key and the private edge as its one peer, allowed the edge's DNS address as a
+// /32 and each network the edge routes (qits-3259, the gateway's 10.231.0.0/20), one allowed_ip
+// each. With no routed networks, the /32 alone.
 package wgipc
 
 import (
@@ -58,5 +58,8 @@ func Config(private keys.Private, t tunnel.Tunnel, endpoint string) (string, err
 	fmt.Fprintf(&b, "persistent_keepalive_interval=%d\n", Keepalive)
 	b.WriteString("replace_allowed_ips=true\n")
 	fmt.Fprintf(&b, "allowed_ip=%s/32\n", t.Edge.DNSAddress)
+	for _, cidr := range t.Edge.RoutedCIDRs {
+		fmt.Fprintf(&b, "allowed_ip=%s\n", cidr)
+	}
 	return b.String(), nil
 }

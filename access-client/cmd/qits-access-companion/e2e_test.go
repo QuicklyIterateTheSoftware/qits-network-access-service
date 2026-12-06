@@ -28,6 +28,8 @@ import (
 // edge at 100.96.0.1 that answers DNS for the zone and echoes on :443, and the companion's own
 // device built by Up. A CONNECT to an in-zone name must be resolved by the edge's resolver through
 // the tunnel and dialled through it, and /healthz must see the handshake that made it possible.
+// The edge also routes 10.231.0.0/20 (qits-3259): a name it answers there, 10.231.0.7, is dialled
+// through the tunnel as well.
 func TestTheCompanionReachesAnInZoneNameThroughARealTunnel(t *testing.T) {
 	edgeKey, _ := keys.Generate()
 	edgePublic, _ := edgeKey.Public()
@@ -37,7 +39,8 @@ func TestTheCompanionReachesAnInZoneNameThroughARealTunnel(t *testing.T) {
 
 	// --- the stand-in edge -------------------------------------------------------------------
 	edgeAddr := netip.MustParseAddr("100.96.0.1")
-	edgeTun, edgeNet, err := netstack.CreateNetTUN([]netip.Addr{edgeAddr}, nil, 1420)
+	routedAddr := netip.MustParseAddr("10.231.0.7")
+	edgeTun, edgeNet, err := netstack.CreateNetTUN([]netip.Addr{edgeAddr, routedAddr}, nil, 1420)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,8 +54,12 @@ func TestTheCompanionReachesAnInZoneNameThroughARealTunnel(t *testing.T) {
 		t.Fatal(err)
 	}
 	port := listenPort(t, edge)
-	serveDNS(t, edgeNet, edgeAddr, map[string]netip.Addr{"edge.qits.wohlben.eu.": edgeAddr})
+	serveDNS(t, edgeNet, edgeAddr, map[string]netip.Addr{
+		"edge.qits.wohlben.eu.":   edgeAddr,
+		"mirror.qits.wohlben.eu.": routedAddr,
+	})
 	serveEcho(t, edgeNet, netip.AddrPortFrom(edgeAddr, 443))
+	serveEcho(t, edgeNet, netip.AddrPortFrom(routedAddr, 443))
 
 	// --- the companion -----------------------------------------------------------------------
 	answer := tunnel.Tunnel{
@@ -61,6 +68,7 @@ func TestTheCompanionReachesAnInZoneNameThroughARealTunnel(t *testing.T) {
 		Edge: tunnel.Edge{
 			PublicKey: edgePublic.Base64(), PublicAddress: "127.0.0.1", ListenPort: port,
 			DNSAddress: "100.96.0.1", TunnelCIDR: "100.96.0.0/24", MTU: 1420, Domain: "wohlben.eu",
+			RoutedCIDRs: []string{"10.231.0.0/20"},
 		},
 	}
 	if err := answer.Validate(); err != nil {
@@ -85,28 +93,8 @@ func TestTheCompanionReachesAnInZoneNameThroughARealTunnel(t *testing.T) {
 	server := httptest.NewServer(proxy)
 	t.Cleanup(server.Close)
 
-	c, err := net.Dial("tcp", server.Listener.Addr().String())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer c.Close()
-	c.SetDeadline(time.Now().Add(20 * time.Second))
-	fmt.Fprint(c, "CONNECT edge.qits.wohlben.eu:443 HTTP/1.1\r\nHost: edge.qits.wohlben.eu:443\r\n\r\n")
-	reader := bufio.NewReader(c)
-	resp, err := http.ReadResponse(reader, &http.Request{Method: http.MethodConnect})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("CONNECT status %d; log %q", resp.StatusCode, logged.String())
-	}
-	io.WriteString(c, "hello edge")
-	got := make([]byte, len("hello edge"))
-	if _, err := io.ReadFull(reader, got); err != nil || string(got) != "hello edge" {
-		t.Fatalf("echoed %q, %v", got, err)
-	}
-	if !strings.Contains(logged.String(), "CONNECT host=edge.qits.wohlben.eu:443 route=tunnel status=200") {
-		t.Fatalf("logged %q", logged.String())
+	for _, host := range []string{"edge.qits.wohlben.eu", "mirror.qits.wohlben.eu"} {
+		echoThrough(t, server.Listener.Addr().String(), host, &logged)
 	}
 
 	health, err := http.Get(server.URL + "/healthz")
@@ -116,6 +104,35 @@ func TestTheCompanionReachesAnInZoneNameThroughARealTunnel(t *testing.T) {
 	health.Body.Close()
 	if health.StatusCode != http.StatusOK {
 		t.Fatalf("healthz %d after a handshake", health.StatusCode)
+	}
+}
+
+// echoThrough CONNECTs to host:443 through the proxy at addr and expects its echo, and a
+// route=tunnel log line.
+func echoThrough(t *testing.T, addr, host string, logged *strings.Builder) {
+	t.Helper()
+	c, err := net.Dial("tcp", addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	c.SetDeadline(time.Now().Add(20 * time.Second))
+	fmt.Fprintf(c, "CONNECT %s:443 HTTP/1.1\r\nHost: %s:443\r\n\r\n", host, host)
+	reader := bufio.NewReader(c)
+	resp, err := http.ReadResponse(reader, &http.Request{Method: http.MethodConnect})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("CONNECT %s status %d; log %q", host, resp.StatusCode, logged.String())
+	}
+	io.WriteString(c, "hello "+host)
+	got := make([]byte, len("hello "+host))
+	if _, err := io.ReadFull(reader, got); err != nil || string(got) != "hello "+host {
+		t.Fatalf("echoed %q, %v", got, err)
+	}
+	if !strings.Contains(logged.String(), "CONNECT host="+host+":443 route=tunnel status=200") {
+		t.Fatalf("logged %q", logged.String())
 	}
 }
 

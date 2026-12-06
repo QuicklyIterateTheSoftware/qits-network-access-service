@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 
 	"golang.zx2c4.com/wireguard/conn"
@@ -28,7 +29,8 @@ const ifName = "qits0"
 
 // up brings the node's tunnel up and holds it until SIGTERM or SIGINT: TUN qits0 at the answer's
 // MTU lowered to fit the link towards the edge (tunnel.MTU, kept there by mtuWatch), wireguard-go
-// in this process, the tunnel address and the one route (the edge's DNS address) by netlink, and
+// in this process, the tunnel address and the routes (the edge's DNS address, then each network the
+// edge routes, qits-3259) by netlink, and
 // split DNS for the platform's zone when systemd-resolved runs.
 func up(dir string, log io.Writer) error {
 	t, err := tunnel.Load(filepath.Join(dir, "tunnel.json"))
@@ -87,11 +89,15 @@ func up(dir string, log io.Writer) error {
 		return err
 	}
 	tunnelIP := netip.MustParseAddr(t.TunnelIP)
-	dns := netip.MustParseAddr(t.Edge.DNSAddress)
-	if err := configureLink(link.Index, tunnelIP, dns); err != nil {
+	routes := t.Edge.Routes()
+	if err := configureLink(link.Index, tunnelIP, routes); err != nil {
 		return err
 	}
-	fmt.Fprintf(log, "%s up: %s/32 via %s, route %s/32\n", ifName, tunnelIP, endpoint, dns)
+	names := make([]string, len(routes))
+	for i, route := range routes {
+		names[i] = route.String()
+	}
+	fmt.Fprintf(log, "%s up: %s/32 via %s, routes %s\n", ifName, tunnelIP, endpoint, strings.Join(names, ", "))
 	watch := &mtuWatch{
 		edge:    t.Edge.MTU,
 		current: chosen.MTU,

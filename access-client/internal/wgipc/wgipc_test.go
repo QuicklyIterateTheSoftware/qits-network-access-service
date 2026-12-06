@@ -45,6 +45,19 @@ func TestConfigNamesTheEdgeAsTheOnlyPeerAllowedOnlyItsDNSAddress(t *testing.T) {
 	}
 }
 
+func TestConfigAllowsEachRoutedNetwork(t *testing.T) {
+	var private keys.Private
+	tun := sample()
+	tun.Edge.RoutedCIDRs = []string{"10.231.0.0/20", "192.168.7.0/24"}
+	text, err := Config(private, tun, "46.224.171.33:47812")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasSuffix(text, "replace_allowed_ips=true\nallowed_ip=100.96.0.1/32\nallowed_ip=10.231.0.0/20\nallowed_ip=192.168.7.0/24\n") {
+		t.Fatalf("got\n%s", text)
+	}
+}
+
 func TestEndpointResolvesAHostName(t *testing.T) {
 	edge := sample().Edge
 	edge.PublicAddress = "edge.example"

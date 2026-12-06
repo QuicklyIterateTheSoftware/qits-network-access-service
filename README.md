@@ -231,7 +231,8 @@ image carries at `/work/node-tunnel/qits-node-tunnel`:
   `4` no systemd (the message names `/etc/wsl.conf` when the kernel is WSL's), `5` no usable
   `/dev/net/tun` (nothing is registered), `1` anything else.
 - `qits-node-tunnel up` (the unit's `ExecStart`): TUN `qits0`, wireguard-go in-process, the address
-  and the one route by netlink, split DNS with `resolvectl` when systemd-resolved runs.
+  and the routes by netlink (the edge's DNS address as a /32, then each of the edge's
+  `routedCidrs`, qits-3259), split DNS with `resolvectl` when systemd-resolved runs.
 
 `qits0`'s MTU is the edge's `mtu`, lowered to the link towards the edge minus 80 (wg-quick's rule,
 an IPv6 outer header's worst case) when that is smaller, and never below 576: a node whose link is
@@ -300,14 +301,14 @@ host link that shrinks later needs `up` again.
 - **`run`** brings up wireguard-go on gVisor's netstack (`golang.zx2c4.com/wireguard/tun/netstack`,
   the same wireguard-go commit as the node helper; gVisor at the version that commit requires):
   `Address = tunnelIp`, the edge as the only peer at `publicAddress:listenPort`, `AllowedIPs =
-  dnsAddress/32`, the answer's MTU lowered for `--link-mtu`, keepalive 25. In front of it, on `0.0.0.0:47813` (docker
+  dnsAddress/32` plus each of the edge's `routedCidrs`, the answer's MTU lowered for `--link-mtu`, keepalive 25. In front of it, on `0.0.0.0:47813` (docker
   publishes it to `127.0.0.1` only):
 
 | Request | Answer |
 |---|---|
-| `CONNECT host:443` / `host:80`, `host` in the zone (`edge.domain`) | resolved by asking `dnsAddress:53` **through the tunnel** (UDP, TCP on truncation); an answer inside `tunnelCidr` is dialled through the tunnel (`route=tunnel`), any other answer directly from the container by that address (`route=direct`). A name the tunnel cannot resolve is 502 — never retried through the container's resolver |
+| `CONNECT host:443` / `host:80`, `host` in the zone (`edge.domain`) | resolved by asking `dnsAddress:53` **through the tunnel** (UDP, TCP on truncation); an answer inside `tunnelCidr` or a routed network (`routedCidrs`) is dialled through the tunnel (`route=tunnel`), any other answer directly from the container by that address (`route=direct`). A name the tunnel cannot resolve is 502 — never retried through the container's resolver |
 | `CONNECT host:443` / `host:80`, any other host | dialled directly, through the container's own resolver (`route=direct`) |
-| `CONNECT` an IP literal | through the tunnel when inside `tunnelCidr`, else directly |
+| `CONNECT` an IP literal | through the tunnel when inside `tunnelCidr` or a routed network, else directly |
 | `CONNECT` any other port, any other method, an absolute-form (forward-proxy) request | 405, `Allow: CONNECT` — this is no open proxy |
 | `GET /healthz` | `{peerId, tunnelIp, lastHandshake, endpoint}`; 200 when the device's last handshake (`IpcGet`'s `last_handshake_time_*`) is within 3 minutes, else 503 (`lastHandshake: null` before the first) |
 | `GET` / `HEAD /proxy.pac`, origin-form | 200, `Content-Type: application/x-ns-proxy-autoconfig`, `Cache-Control: no-store`; a `FindProxyForURL` that sends every host in the zone (`.qits.<domain>`, and the bare `qits.<domain>`) to `PROXY <advertise>`, `DIRECT` otherwise, falling back to `DIRECT` if the companion is unreachable. `HEAD` answers the same headers with no body. Names no private host — a browser, not just the CLI, can now point its proxy auto-config at this URL. A zone that is not a bare `[a-z0-9.-]` name (there should be no such config) is 500, never spliced into the script unescaped |

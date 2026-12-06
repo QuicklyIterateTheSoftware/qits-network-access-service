@@ -11,24 +11,28 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// configureLink sets qits0 up, gives it the tunnel address as a /32 and routes the edge's DNS
-// address (a /32 too) through it, by rtnetlink — what `ip link set up`, `ip addr replace` and `ip
-// route replace` do, without needing iproute2 on the node. Each request replaces, so a restart of
-// the unit finds nothing in its way.
-func configureLink(index int, address, route netip.Addr) error {
+// configureLink sets qits0 up, gives it the tunnel address as a /32 and routes each of routes
+// through it (the edge's DNS address as a /32, then the networks the edge routes), by rtnetlink —
+// what `ip link set up`, `ip addr replace` and `ip route replace` do, without needing iproute2 on
+// the node. Each request replaces, so a restart of the unit finds nothing in its way.
+func configureLink(index int, address netip.Addr, routes []netip.Prefix) error {
 	fd, err := openRoute(0, 0)
 	if err != nil {
 		return err
 	}
 	defer unix.Close(fd)
-	for i, step := range []struct {
+	type step struct {
 		what    string
 		message []byte
-	}{
+	}
+	steps := []step{
 		{"set the link up", linkUpMessage(1, index)},
 		{"assign " + address.String() + "/32", addressMessage(2, index, address)},
-		{"route " + route.String() + "/32", routeMessage(3, index, route)},
-	} {
+	}
+	for _, route := range routes {
+		steps = append(steps, step{"route " + route.String(), routeMessage(uint32(len(steps)+1), index, route)})
+	}
+	for i, step := range steps {
 		if err := request(fd, uint32(i+1), step.message); err != nil {
 			return fmt.Errorf("%s on %s: %w", step.what, ifName, err)
 		}
@@ -108,16 +112,16 @@ func addressMessage(seq uint32, index int, address netip.Addr) []byte {
 	return message(unix.RTM_NEWADDR, flagsCreate, seq, body)
 }
 
-// routeMessage is RTM_NEWROUTE: destination/32 out of the link, in the main table.
-func routeMessage(seq uint32, index int, destination netip.Addr) []byte {
+// routeMessage is RTM_NEWROUTE: the destination network out of the link, in the main table.
+func routeMessage(seq uint32, index int, destination netip.Prefix) []byte {
 	body := make([]byte, unix.SizeofRtMsg)
 	body[0] = unix.AF_INET
-	body[1] = 32 // destination length
+	body[1] = byte(destination.Bits()) // destination length
 	body[4] = unix.RT_TABLE_MAIN
 	body[5] = unix.RTPROT_BOOT
 	body[6] = unix.RT_SCOPE_LINK
 	body[7] = unix.RTN_UNICAST
-	ip := destination.As4()
+	ip := destination.Masked().Addr().As4()
 	body = attribute(body, unix.RTA_DST, ip[:])
 	oif := make([]byte, 4)
 	binary.NativeEndian.PutUint32(oif, uint32(index))

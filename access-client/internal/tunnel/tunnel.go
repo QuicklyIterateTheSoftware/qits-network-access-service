@@ -4,7 +4,10 @@
 //	{"peerId": "...", "tunnelIp": "100.96.0.10",
 //	 "edge": {"publicKey": "...", "publicAddress": "46.224.171.33", "listenPort": 47812,
 //	          "dnsAddress": "100.96.0.1", "tunnelCidr": "100.96.0.0/24", "mtu": 1380,
-//	          "domain": "wohlben.eu"}}
+//	          "domain": "wohlben.eu", "routedCidrs": ["10.231.0.0/20"]}}
+//
+// routedCidrs (qits-3259) are the networks routed through the edge beyond its DNS address; the
+// service leaves the field out while there are none.
 //
 // It holds no secret: the private key is kept beside it, in a file of its own.
 package tunnel
@@ -29,6 +32,18 @@ type Edge struct {
 	TunnelCIDR    string `json:"tunnelCidr"`
 	MTU           int    `json:"mtu"`
 	Domain        string `json:"domain"`
+	// RoutedCIDRs are the networks routed through the edge beyond DNSAddress (qits-3259).
+	RoutedCIDRs []string `json:"routedCidrs,omitempty"`
+}
+
+// Routes are the edge's DNS address as a /32, then each routed network: what the tunnel carries.
+// Call it on a validated tunnel only.
+func (e Edge) Routes() []netip.Prefix {
+	routes := []netip.Prefix{netip.PrefixFrom(netip.MustParseAddr(e.DNSAddress), 32)}
+	for _, cidr := range e.RoutedCIDRs {
+		routes = append(routes, netip.MustParsePrefix(cidr))
+	}
+	return routes
 }
 
 // Tunnel is one peer's tunnel parameters.
@@ -84,6 +99,23 @@ func (t Tunnel) Validate() error {
 	}
 	if strings.TrimSpace(t.Edge.Domain) == "" {
 		problems = append(problems, "no edge.domain")
+	}
+	var routed []netip.Prefix
+	for _, cidr := range t.Edge.RoutedCIDRs {
+		p, err := netip.ParsePrefix(cidr)
+		switch {
+		case err != nil || !p.Addr().Is4() || p != p.Masked() || p.Bits() < 8:
+			problems = append(problems, fmt.Sprintf("edge.routedCidrs %q is not an IPv4 network (/8 to /32)", cidr))
+		case prefix.IsValid() && p.Overlaps(prefix):
+			problems = append(problems, fmt.Sprintf("edge.routedCidrs %s overlaps the tunnel network %s", p, prefix))
+		default:
+			for _, other := range routed {
+				if p.Overlaps(other) {
+					problems = append(problems, fmt.Sprintf("edge.routedCidrs %s overlaps %s", p, other))
+				}
+			}
+			routed = append(routed, p)
+		}
 	}
 	if len(problems) > 0 {
 		return errors.New("the tunnel answer is unusable: " + strings.Join(problems, "; "))

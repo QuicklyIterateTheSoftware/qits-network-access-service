@@ -51,9 +51,10 @@ type Proxy struct {
 	PeerID     string
 	TunnelIP   string
 	Endpoint   string
-	Zone       string       // the platform's domain; a host in it is resolved through the tunnel
-	TunnelCIDR netip.Prefix // an answer inside it is dialled through the tunnel
-	Advertise  string       // the proxy's host-side address, named in /proxy.pac's PROXY entry
+	Zone       string         // the platform's domain; a host in it is resolved through the tunnel
+	TunnelCIDR netip.Prefix   // an answer inside it is dialled through the tunnel
+	Routed     []netip.Prefix // so is one inside a network the edge routes (qits-3259)
+	Advertise  string         // the proxy's host-side address, named in /proxy.pac's PROXY entry
 
 	TunnelLookup Lookup
 	TunnelDial   Dialer
@@ -79,15 +80,31 @@ func InZone(host, zone string) bool {
 	return host == zone || strings.HasSuffix(host, "."+zone)
 }
 
+// viaTunnel says whether addr is reached through the tunnel: inside the tunnel network or inside a
+// network the edge routes.
+func (p *Proxy) viaTunnel(addr netip.Addr) bool {
+	if p.TunnelCIDR.Contains(addr) {
+		return true
+	}
+	for _, routed := range p.Routed {
+		if routed.Contains(addr) {
+			return true
+		}
+	}
+	return false
+}
+
 // decide is the split resolution:
-//   - an IP literal goes through the tunnel when it lies in the tunnel network, else directly;
-//   - a host in the zone is resolved through the tunnel; an answer in the tunnel network is dialled
-//     through it, any other answer directly from the container, by that address;
+//   - an IP literal goes through the tunnel when it lies in the tunnel network or a routed one,
+//     else directly;
+//   - a host in the zone is resolved through the tunnel; an answer in the tunnel network or a
+//     routed one is dialled through it, any other answer directly from the container, by that
+//     address;
 //   - any other host is dialled directly, by name, through the container's own resolver.
 func (p *Proxy) decide(ctx context.Context, host, port string) (decision, error) {
 	if addr, err := netip.ParseAddr(host); err == nil {
 		addr = addr.Unmap()
-		if p.TunnelCIDR.Contains(addr) {
+		if p.viaTunnel(addr) {
 			return decision{RouteTunnel, net.JoinHostPort(addr.String(), port)}, nil
 		}
 		return decision{RouteDirect, net.JoinHostPort(addr.String(), port)}, nil
@@ -104,7 +121,7 @@ func (p *Proxy) decide(ctx context.Context, host, port string) (decision, error)
 	var public netip.Addr
 	for _, addr := range addrs {
 		addr = addr.Unmap()
-		if p.TunnelCIDR.Contains(addr) {
+		if p.viaTunnel(addr) {
 			return decision{RouteTunnel, net.JoinHostPort(addr.String(), port)}, nil
 		}
 		if !public.IsValid() {
