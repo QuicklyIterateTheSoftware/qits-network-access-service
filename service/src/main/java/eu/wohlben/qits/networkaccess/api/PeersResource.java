@@ -66,10 +66,11 @@ public class PeersResource {
         owner == null || owner.isBlank()
             ? null
             : "me".equals(owner) ? Callers.subject(identity) : owner;
+    NaPrivateEdge edge = registry.privateEdge().orElse(null);
     return registry
         .list(parse(PeerKind.class, "kind", kind), parse(PeerStatus.class, "status", status), ownerFilter)
         .stream()
-        .map(PeerDto::of)
+        .map(peer -> PeerDto.of(peer, edge))
         .toList();
   }
 
@@ -79,7 +80,7 @@ public class PeersResource {
   @APIResponse(responseCode = "200", description = "The peer")
   @APIResponse(responseCode = "404", description = "No such peer")
   public PeerDto get(@PathParam("peerId") UUID peerId) {
-    return PeerDto.of(registry.get(peerId));
+    return PeerDto.of(registry.get(peerId), registry.privateEdge().orElse(null));
   }
 
   @POST
@@ -99,7 +100,9 @@ public class PeersResource {
     }
     String caller = Callers.subject(identity);
     NaPeer peer = registry.registerDevice(request.name(), request.publicKey(), caller, caller);
-    return Response.status(Response.Status.CREATED).entity(PeerDto.of(peer)).build();
+    return Response.status(Response.Status.CREATED)
+        .entity(PeerDto.of(peer, registry.privateEdge().orElse(null)))
+        .build();
   }
 
   @POST
@@ -109,7 +112,8 @@ public class PeersResource {
   @APIResponse(responseCode = "200", description = "The peer, REVOKED")
   @APIResponse(responseCode = "404", description = "No such peer")
   public PeerDto revoke(@PathParam("peerId") UUID peerId) {
-    return PeerDto.of(registry.revoke(peerId, Callers.subject(identity), RevokeReason.REVOKED));
+    NaPeer peer = registry.revoke(peerId, Callers.subject(identity), RevokeReason.REVOKED);
+    return PeerDto.of(peer, registry.privateEdge().orElse(null));
   }
 
   @GET
@@ -123,7 +127,10 @@ public class PeersResource {
   @APIResponse(responseCode = "409", description = "No private edge has announced itself")
   public String config(@PathParam("peerId") UUID peerId) {
     NaPeer peer = registry.get(peerId);
-    return PeerConfig.render(peer, edge());
+    NaPrivateEdge edge = edge();
+    String config = PeerConfig.render(peer, edge);
+    registry.servedConfig(peer.id, edge);
+    return config;
   }
 
   @GET
@@ -138,7 +145,10 @@ public class PeersResource {
   @APIResponse(responseCode = "409", description = "No private edge has announced itself")
   public String appConfig(@PathParam("peerId") UUID peerId) {
     NaPeer peer = registry.get(peerId);
-    return PeerConfig.renderApp(peer, edge());
+    NaPrivateEdge edge = edge();
+    String config = PeerConfig.renderApp(peer, edge);
+    registry.servedConfig(peer.id, edge);
+    return config;
   }
 
   @GET
@@ -151,7 +161,9 @@ public class PeersResource {
   @APIResponse(responseCode = "409", description = "No private edge has announced itself")
   public TunnelDto tunnel(@PathParam("peerId") UUID peerId) {
     NaPeer peer = registry.get(peerId);
-    return new TunnelDto(peer.id, peer.tunnelIp, EdgeDto.of(edge()));
+    NaPrivateEdge edge = edge();
+    registry.servedConfig(peer.id, edge);
+    return new TunnelDto(peer.id, peer.tunnelIp, EdgeDto.of(edge));
   }
 
   private NaPrivateEdge edge() {

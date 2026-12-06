@@ -35,6 +35,9 @@ public class ProviderStates {
 
   public static final String A_JOINED_NODE = "a joined node";
 
+  public static final String A_DEVICE_PEER_BEHIND_THE_GATEWAY =
+      "a device peer behind a gateway that routes the overlay";
+
   public static final String A_TARGET_TO_JOIN = "a target to join behind an announced private edge";
 
   /** Who the recordings call as, and who owns the staged device: the operator's own {@code sub}. */
@@ -81,6 +84,7 @@ public class ProviderStates {
     states.put(A_DEVICE_PEER, this::aDevicePeer);
     states.put(A_JOINED_NODE, this::aJoinedNode);
     states.put(A_TARGET_TO_JOIN, this::aTargetToJoin);
+    states.put(A_DEVICE_PEER_BEHIND_THE_GATEWAY, this::aDevicePeerBehindTheGateway);
   }
 
   public Set<String> names() {
@@ -146,6 +150,21 @@ public class ProviderStates {
     fixtures.edge();
     Map<String, String> params = new TreeMap<>();
     params.put("targetId", JOINING_TARGET.toString());
+    return new Setup(Collections.unmodifiableMap(params));
+  }
+
+  /**
+   * The operator's ACTIVE device at 100.96.0.10, with the gateway's report routing {@code
+   * 10.231.0.0/20} beside the edge's announcement (qits-3259). The device has not fetched a config
+   * since, so its config is not current.
+   */
+  private Setup aDevicePeerBehindTheGateway() {
+    fixtures.clear();
+    fixtures.edge();
+    fixtures.gateway();
+    fixtures.device(DEVICE_PEER, "laptop", Fixtures.key(3), "100.96.0.10", OPERATOR);
+    Map<String, String> params = new TreeMap<>();
+    params.put("peerId", DEVICE_PEER.toString());
     return new Setup(Collections.unmodifiableMap(params));
   }
 }

@@ -1,6 +1,7 @@
 package eu.wohlben.qits.networkaccess.api;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import eu.wohlben.qits.networkaccess.control.PeerConfig;
 import eu.wohlben.qits.networkaccess.control.RoutedCidrs;
 import eu.wohlben.qits.networkaccess.entity.NaNode;
 import eu.wohlben.qits.networkaccess.entity.NaPeer;
@@ -26,7 +27,11 @@ public final class NetworkAccessWire {
    */
   public record JoinNodeRequest(String name, String publicKey) {}
 
-  /** One peer. {@code ownerUserId} is set for a DEVICE, {@code targetId} for a NODE. */
+  /**
+   * One peer. {@code ownerUserId} is set for a DEVICE, {@code targetId} for a NODE. {@code
+   * configCurrent} (qits-3259) is false when the edge routes networks the peer's last served config
+   * did not carry: the peer must import its config again to reach them.
+   */
   public record PeerDto(
       UUID id,
       String kind,
@@ -40,9 +45,10 @@ public final class NetworkAccessWire {
       String createdBy,
       Instant revokedAt,
       String revokedBy,
-      String revokeReason) {
+      String revokeReason,
+      boolean configCurrent) {
 
-    static PeerDto of(NaPeer peer) {
+    static PeerDto of(NaPeer peer, NaPrivateEdge edge) {
       return new PeerDto(
           peer.id,
           peer.kind.name(),
@@ -56,7 +62,8 @@ public final class NetworkAccessWire {
           peer.createdBy,
           peer.revokedAt,
           peer.revokedBy,
-          peer.revokeReason == null ? null : peer.revokeReason.name());
+          peer.revokeReason == null ? null : peer.revokeReason.name(),
+          PeerConfig.current(peer.configRoutedCidrs, edge));
     }
   }
 
@@ -69,14 +76,14 @@ public final class NetworkAccessWire {
       Instant deletedAt,
       PeerDto peer) {
 
-    static NodeDto of(NaNode node, NaPeer peer) {
+    static NodeDto of(NaNode node, NaPeer peer, NaPrivateEdge edge) {
       return new NodeDto(
           node.targetId,
           node.name,
           node.createdAt,
           node.lastJoinedAt,
           node.deletedAt,
-          peer == null ? null : PeerDto.of(peer));
+          peer == null ? null : PeerDto.of(peer, edge));
     }
   }
 

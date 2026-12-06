@@ -179,6 +179,18 @@ public class PeerRegistry {
     return new ActiveSet(revision, peers);
   }
 
+  /**
+   * Notes which routed networks a config served to {@code peerId} carried, so {@link
+   * PeerConfig#current} can tell whether the peer must import again. Writes only on a change.
+   */
+  @Transactional
+  public void servedConfig(UUID peerId, NaPrivateEdge edge) {
+    NaPeer peer = NaPeer.findById(peerId);
+    if (peer != null && !java.util.Objects.equals(peer.configRoutedCidrs, edge.routedCidrs)) {
+      peer.configRoutedCidrs = edge.routedCidrs;
+    }
+  }
+
   // --- writes ---------------------------------------------------------------------------------
 
   /**

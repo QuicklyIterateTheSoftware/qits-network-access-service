@@ -83,7 +83,7 @@ the API only, and nothing at `/`. `PackagedSurfaceIT` proves an unknown path is 
 | Tunnel CIDR | `100.96.0.0/24` (`qits.network-access.tunnel.cidr`) |
 | Private edge, also the tunnel DNS server | `100.96.0.1` |
 | Peer addresses | `100.96.0.10`–`100.96.0.254` (`qits.network-access.tunnel.first-host=10`); `.2`–`.9` reserved |
-| Peer side | `AllowedIPs = 100.96.0.1/32`, no `PersistentKeepalive` (the companion and the node helper keep their own 25 s keepalive instead; see below) |
+| Peer side | `AllowedIPs = 100.96.0.1/32`, then the edge's `routedCidrs` once the gateway reports them (`100.96.0.1/32, 10.231.0.0/20`), no `PersistentKeepalive` (the companion and the node helper keep their own 25 s keepalive instead; see below) |
 | Split DNS | the zone `${QITS_DOMAIN}`, as `~wohlben.eu` |
 
 The endpoint, port, MTU and the edge's key are whatever the private edge **announced**
@@ -107,6 +107,8 @@ free again at once.
 - `na_node` — a qits-system target that joined, keyed by the target's id.
 - `na_private_edge` — what each private edge last announced about itself, or reported through
   `PUT /private-edges/{application}` (`routed_cidrs`, no `event_id`; V2, qits-3259).
+- `na_peer.config_routed_cidrs` (V3) — the routed networks the peer's last served config, app
+  config, tunnel answer or join answer carried; `configCurrent` compares it with the edge's.
 
 **Which edge.** Configs and tunnel answers use the `qits-gateway` row when the gateway has
 reported, however old it is; else the newest row by `announced_at`. A report is validated: the
@@ -135,13 +137,13 @@ for a desk or a service, that client's id, which no `UserDeleted` matches (revok
 
 | Door | Answer | Roles |
 |---|---|---|
-| `GET /peers?kind=&status=&owner=` | the peers, newest first; `owner=me` is the caller's `sub` | read |
+| `GET /peers?kind=&status=&owner=` | the peers, newest first; `owner=me` is the caller's `sub`. Each peer's `configCurrent` is false while the edge routes networks its last served config did not carry: it must import again | read |
 | `GET /peers/{id}` | one peer | read |
 | `POST /peers` `{name, publicKey}` | 201, a DEVICE peer owned by the caller; 400 bad name/key; 409 duplicate key, name, or full pool | write |
 | `POST /peers/{id}/revoke` | 200, the peer REVOKED (reason REVOKED); idempotent | write |
 | `GET /peers/{id}/config` | `text/plain`, the `wg-quick` config; 409 until an edge announced itself | read |
 | `GET /peers/{id}/app-config` | `text/plain`, the WireGuard apps' config (Android, iOS, macOS, Windows); 409 until an edge announced itself | read |
-| `GET /peers/{id}/tunnel` | `{peerId, tunnelIp, edge: {publicKey, publicAddress, listenPort, dnsAddress, tunnelCidr, mtu, domain}}`, the companion's input | read |
+| `GET /peers/{id}/tunnel` | `{peerId, tunnelIp, edge: {publicKey, publicAddress, listenPort, dnsAddress, tunnelCidr, mtu, domain, routedCidrs?}}`, the companion's input; `routedCidrs` only when the edge routes networks | read |
 | `GET /nodes`, `GET /nodes/{targetId}` | joined nodes with their ACTIVE peer | read |
 | `POST /nodes/{targetId}/join` `{name, publicKey}` | 200, the node's tunnel answer (as `/peers/{id}/tunnel`); 403 another target's token; 409 no edge yet, a key another peer holds, or a full pool; 503 qits-system unreachable | write, or `qits:target-runner-registration` (checked) |
 | `GET /nodes/qits-node-tunnel` | `application/octet-stream`, the static helper a node's install line runs; `ETag` is its SHA-256, `X-Qits-Version` this service's version, a matching `If-None-Match` is 304 | read, `qits:target-runner-registration`, or `qits:target-runner` (the node's system runner keeps the helper current, qits-2385) |

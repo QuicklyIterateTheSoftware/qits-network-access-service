@@ -3,6 +3,78 @@
   "provider": "qits-network-access",
   "states": [
     {
+      "name": "a device peer behind a gateway that routes the overlay",
+      "slug": "a-device-peer-behind-a-gateway-that-routes-the-overlay",
+      "params": {
+        "peerId": "00000000-0000-4000-8000-000000000001"
+      },
+      "dependsOn": [],
+      "operations": [
+        {
+          "operationId": "getPeer",
+          "method": "GET",
+          "path": "/network-access/api/peers/{peerId}",
+          "status": 200,
+          "file": "a-device-peer-behind-a-gateway-that-routes-the-overlay/getPeer.json",
+          "frozen": {
+            "ids": [
+              "$.id"
+            ],
+            "instants": [
+              "$.createdAt"
+            ],
+            "strings": [],
+            "listFilteredTo": null
+          }
+        },
+        {
+          "operationId": "getPeerAppConfig",
+          "method": "GET",
+          "path": "/network-access/api/peers/{peerId}/app-config",
+          "status": 200,
+          "file": "a-device-peer-behind-a-gateway-that-routes-the-overlay/getPeerAppConfig.json",
+          "frozen": {
+            "ids": [],
+            "instants": [],
+            "strings": [
+              "$"
+            ],
+            "listFilteredTo": null
+          }
+        },
+        {
+          "operationId": "getPeerConfig",
+          "method": "GET",
+          "path": "/network-access/api/peers/{peerId}/config",
+          "status": 200,
+          "file": "a-device-peer-behind-a-gateway-that-routes-the-overlay/getPeerConfig.json",
+          "frozen": {
+            "ids": [],
+            "instants": [],
+            "strings": [
+              "$"
+            ],
+            "listFilteredTo": null
+          }
+        },
+        {
+          "operationId": "getPeerTunnel",
+          "method": "GET",
+          "path": "/network-access/api/peers/{peerId}/tunnel",
+          "status": 200,
+          "file": "a-device-peer-behind-a-gateway-that-routes-the-overlay/getPeerTunnel.json",
+          "frozen": {
+            "ids": [
+              "$.peerId"
+            ],
+            "instants": [],
+            "strings": [],
+            "listFilteredTo": null
+          }
+        }
+      ]
+    },
+    {
       "name": "a device peer behind an announced private edge",
       "slug": "a-device-peer-behind-an-announced-private-edge",
       "params": {

@@ -128,4 +128,9 @@ class ConsumerPactVerificationTest {
   Map<String, String> aTargetToJoin() {
     return states.params(ProviderStates.A_TARGET_TO_JOIN);
   }
+
+  @State(ProviderStates.A_DEVICE_PEER_BEHIND_THE_GATEWAY)
+  Map<String, String> aDevicePeerBehindTheGateway() {
+    return states.params(ProviderStates.A_DEVICE_PEER_BEHIND_THE_GATEWAY);
+  }
 }

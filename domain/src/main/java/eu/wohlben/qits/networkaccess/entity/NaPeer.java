@@ -70,4 +70,11 @@ public class NaPeer extends PanacheEntityBase {
   @Enumerated(EnumType.STRING)
   @Column(name = "revoke_reason", columnDefinition = "text")
   public RevokeReason revokeReason;
+
+  /**
+   * The routed networks the peer's last served config carried, as the edge's {@code routed_cidrs}
+   * spells them; null for none, or never served (qits-3259).
+   */
+  @Column(name = "config_routed_cidrs", columnDefinition = "text")
+  public String configRoutedCidrs;
 }

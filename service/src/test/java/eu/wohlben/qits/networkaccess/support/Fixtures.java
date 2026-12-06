@@ -65,6 +65,31 @@ public class Fixtures {
     return edge;
   }
 
+  /** The gateway's key in the suites (qits-3259). */
+  public static final String GATEWAY_PUBLIC_KEY = key(70);
+
+  /**
+   * The gateway's report, as {@code PUT /private-edges/qits-gateway} stores it: routing {@code
+   * 10.231.0.0/20} (qits-3259).
+   */
+  @Transactional
+  public NaPrivateEdge gateway() {
+    NaPrivateEdge edge = new NaPrivateEdge();
+    edge.application = "qits-gateway";
+    edge.publicKey = GATEWAY_PUBLIC_KEY;
+    edge.publicAddress = "46.224.171.33";
+    edge.listenPort = 47812;
+    edge.tunnelAddress = "100.96.0.1";
+    edge.tunnelCidr = "100.96.0.0/24";
+    edge.dnsAddress = "100.96.0.1";
+    edge.mtu = 1380;
+    edge.domain = "wohlben.eu";
+    edge.routedCidrs = "10.231.0.0/20";
+    edge.announcedAt = Instant.parse("2026-12-01T10:00:00Z");
+    edge.persist();
+    return edge;
+  }
+
   /** An ACTIVE device peer, inserted directly (no event). */
   @Transactional
   public NaPeer device(UUID id, String name, String key, String tunnelIp, String owner) {

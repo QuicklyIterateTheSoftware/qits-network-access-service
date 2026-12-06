@@ -26,8 +26,8 @@ import java.util.List;
  *       keeps the client on the internet.
  *   <li><b>{@code <PRIVATE_KEY>} is literal.</b> The service never sees a private key; the UI
  *       replaces the placeholder in the browser, and the node helper never reads this text.
- *   <li><b>{@code AllowedIPs} is the edge's address alone</b>: only the private edge is reached
- *       through the tunnel.
+ *   <li><b>{@code AllowedIPs} is the edge's address</b>, then the networks the edge routes
+ *       (qits-3259, the gateway's {@code 10.231.0.0/20}); with none, the edge's address alone.
  *   <li><b>No {@code PersistentKeepalive}.</b> The private edge never starts a connection to a
  *       peer, so the client's own packets hold its NAT mapping open, and its first packet after a
  *       quiet spell handshakes again in one round trip; a keepalive would only wake a phone's
@@ -81,8 +81,8 @@ public final class PeerConfig {
         + edge.listenPort
         + "\n"
         + "AllowedIPs = "
-        + edge.dnsAddress
-        + "/32\n";
+        + allowedIps(edge)
+        + "\n";
   }
 
   /** The WireGuard apps' config: a {@code DNS =} line, no PostUp or PreDown, no Linux hint. */
@@ -119,8 +119,25 @@ public final class PeerConfig {
         + edge.listenPort
         + "\n"
         + "AllowedIPs = "
-        + edge.dnsAddress
-        + "/32\n";
+        + allowedIps(edge)
+        + "\n";
+  }
+
+  /**
+   * The edge's address as a /32, then each network it routes (qits-3259). With none, the edge's
+   * address alone, as every config before the gateway.
+   */
+  static String allowedIps(NaPrivateEdge edge) {
+    StringBuilder out = new StringBuilder(edge.dnsAddress).append("/32");
+    for (String cidr : RoutedCidrs.of(edge.routedCidrs)) {
+      out.append(", ").append(cidr);
+    }
+    return out.toString();
+  }
+
+  /** Whether a config served with {@code served} routes is the one {@code edge} renders now. */
+  public static boolean current(String served, NaPrivateEdge edge) {
+    return RoutedCidrs.of(served).equals(edge == null ? java.util.List.of() : RoutedCidrs.of(edge.routedCidrs));
   }
 
   /**

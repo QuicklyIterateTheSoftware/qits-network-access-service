@@ -12,6 +12,7 @@
     "createdBy": "operator",
     "revokedAt": null,
     "revokedBy": null,
-    "revokeReason": null
+    "revokeReason": null,
+    "configCurrent": true
   }
 ]

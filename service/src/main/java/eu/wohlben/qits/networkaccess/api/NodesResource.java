@@ -92,7 +92,8 @@ public class NodesResource {
   @Operation(operationId = "getNodes", summary = "The joined nodes, with their active peers")
   @APIResponse(responseCode = "200", description = "The nodes, by name")
   public List<NodeDto> list() {
-    return registry.nodes().stream().map(this::dto).toList();
+    NaPrivateEdge edge = registry.privateEdge().orElse(null);
+    return registry.nodes().stream().map(node -> dto(node, edge)).toList();
   }
 
   @GET
@@ -101,7 +102,7 @@ public class NodesResource {
   @APIResponse(responseCode = "200", description = "The node")
   @APIResponse(responseCode = "404", description = "No such node")
   public NodeDto get(@PathParam("targetId") UUID targetId) {
-    return dto(registry.node(targetId));
+    return dto(registry.node(targetId), registry.privateEdge().orElse(null));
   }
 
   @POST
@@ -150,6 +151,7 @@ public class NodesResource {
     NaPrivateEdge edge =
         registry.privateEdge().orElseThrow(() -> NetworkAccessException.conflict(PeersResource.NO_EDGE));
     NaPeer peer = registry.joinNode(targetId, name, request.publicKey(), caller);
+    registry.servedConfig(peer.id, edge);
     return new TunnelDto(peer.id, peer.tunnelIp, EdgeDto.of(edge));
   }
 
@@ -215,7 +217,7 @@ public class NodesResource {
     return known;
   }
 
-  private NodeDto dto(NaNode node) {
-    return NodeDto.of(node, registry.activePeerOf(node.targetId).orElse(null));
+  private NodeDto dto(NaNode node, NaPrivateEdge edge) {
+    return NodeDto.of(node, registry.activePeerOf(node.targetId).orElse(null), edge);
   }
 }

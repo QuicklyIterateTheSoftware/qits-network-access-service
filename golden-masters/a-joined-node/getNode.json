@@ -17,6 +17,7 @@
     "createdBy": "dev-qits-system",
     "revokedAt": null,
     "revokedBy": null,
-    "revokeReason": null
+    "revokeReason": null,
+    "configCurrent": true
   }
 }

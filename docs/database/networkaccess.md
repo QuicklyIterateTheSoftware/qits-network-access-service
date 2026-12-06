@@ -16,6 +16,7 @@ erDiagram
   %% na_peer: eu.wohlben.qits.networkaccess.entity.NaPeer (domain)
   na_peer {
     uuid id PK "not null"
+    text config_routed_cidrs
     instant created_at "not null"
     text created_by "not null"
     text kind "not null"

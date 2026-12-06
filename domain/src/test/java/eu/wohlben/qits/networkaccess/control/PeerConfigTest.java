@@ -67,6 +67,26 @@ class PeerConfigTest {
     assertTrue(config.contains(PeerConfig.PRIVATE_KEY_PLACEHOLDER));
   }
 
+  @Test
+  void routedNetworksFollowTheEdgesAddressInBothConfigs() {
+    NaPrivateEdge edge = edge();
+    edge.routedCidrs = "10.231.0.0/20";
+    assertTrue(PeerConfig.render(peer(), edge).endsWith("AllowedIPs = 100.96.0.1/32, 10.231.0.0/20\n"));
+    assertTrue(PeerConfig.renderApp(peer(), edge).endsWith("AllowedIPs = 100.96.0.1/32, 10.231.0.0/20\n"));
+  }
+
+  @Test
+  void aConfigIsCurrentWhileItCarriesTheEdgesRoutes() {
+    NaPrivateEdge edge = edge();
+    assertTrue(PeerConfig.current(null, edge), "no routes on either side");
+    assertTrue(PeerConfig.current(null, null), "no edge yet");
+    edge.routedCidrs = "10.231.0.0/20";
+    assertFalse(PeerConfig.current(null, edge), "served before the gateway routed anything");
+    assertTrue(PeerConfig.current("10.231.0.0/20", edge));
+    edge.routedCidrs = null;
+    assertFalse(PeerConfig.current("10.231.0.0/20", edge), "the edge stopped routing it");
+  }
+
   @org.junit.jupiter.api.Test
   void aStoredValueThatCouldBreakALineIsNeverRendered() {
     for (java.util.function.Consumer<NaPrivateEdge> spoil :

@@ -123,6 +123,8 @@ components:
           type: string
         revokeReason:
           type: string
+        configCurrent:
+          type: boolean
     PrivateEdgeDto:
       type: object
       properties:

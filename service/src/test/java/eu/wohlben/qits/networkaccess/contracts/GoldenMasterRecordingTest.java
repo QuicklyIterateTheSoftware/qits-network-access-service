@@ -154,6 +154,34 @@ class GoldenMasterRecordingTest {
               null,
               200),
           new Interaction(
+              ProviderStates.A_DEVICE_PEER_BEHIND_THE_GATEWAY,
+              "getPeer",
+              "GET",
+              API + "/peers/{peerId}",
+              null,
+              200),
+          new Interaction(
+              ProviderStates.A_DEVICE_PEER_BEHIND_THE_GATEWAY,
+              "getPeerConfig",
+              "GET",
+              API + "/peers/{peerId}/config",
+              null,
+              200),
+          new Interaction(
+              ProviderStates.A_DEVICE_PEER_BEHIND_THE_GATEWAY,
+              "getPeerAppConfig",
+              "GET",
+              API + "/peers/{peerId}/app-config",
+              null,
+              200),
+          new Interaction(
+              ProviderStates.A_DEVICE_PEER_BEHIND_THE_GATEWAY,
+              "getPeerTunnel",
+              "GET",
+              API + "/peers/{peerId}/tunnel",
+              null,
+              200),
+          new Interaction(
               ProviderStates.A_JOINED_NODE, "getNodes", "GET", API + "/nodes", null, 200),
           new Interaction(
               ProviderStates.A_JOINED_NODE, "getNode", "GET", API + "/nodes/{targetId}", null, 200));
