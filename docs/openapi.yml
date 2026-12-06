@@ -41,6 +41,10 @@ components:
           format: int32
         domain:
           type: string
+        routedCidrs:
+          type: array
+          items:
+            type: string
     Instant:
       type: string
       format: date-time
@@ -121,6 +125,37 @@ components:
         domain:
           type: string
         announcedAt:
+          $ref: "#/components/schemas/Instant"
+        routedCidrs:
+          type: array
+          items:
+            type: string
+    PrivateEdgeReport:
+      type: object
+      properties:
+        publicKey:
+          type: string
+        publicAddress:
+          type: string
+        listenPort:
+          type: integer
+          format: int32
+        tunnelAddress:
+          type: string
+        tunnelCidr:
+          type: string
+        dnsAddress:
+          type: string
+        mtu:
+          type: integer
+          format: int32
+        domain:
+          type: string
+        routedCidrs:
+          type: array
+          items:
+            type: string
+        reportedAt:
           $ref: "#/components/schemas/Instant"
     TunnelDto:
       type: object
@@ -571,6 +606,37 @@ paths:
         - qits:desk-admin
         - qits:desk
         - qits:agent
+        - qits:system
+  /network-access/api/private-edges/{application}:
+    put:
+      summary: "An edge reports its key, endpoint, tunnel and routed networks; a qits-gateway\
+        \ report wins over every other edge"
+      operationId: reportPrivateEdge
+      parameters:
+      - name: application
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PrivateEdgeReport"
+        required: true
+      responses:
+        "204":
+          description: "Stored, or older than the stored one"
+        "400":
+          description: A field missing or wrong
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      tags:
+      - Private Edges Resource
+      security:
+      - SecurityScheme:
         - qits:system
 info:
   title: qits-network-access API

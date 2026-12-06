@@ -31,14 +31,15 @@ import org.junit.jupiter.api.extension.ExtendWith;
  * dependency and {@link ClasspathPactLoader} finds it. Today: qits-landing-app's and
  * qits-platform-access-monorepo's.
  *
- * <p>Each interaction runs over real HTTP as an operator holding {@code qits:admin}. Every {@code
+ * <p>Each interaction runs over real HTTP as an operator holding {@code qits:admin} and {@code
+ * qits:system}. Every {@code
  * @State} method delegates to {@link ProviderStates}; {@link #target} fails an unknown state, and an
  * interaction without {@code comments.references.qits-call} or {@code qits-trigger}.
  */
 @QuarkusTest
 @Provider(ConsumerPactVerificationTest.PROVIDER)
 @PactSource(ClasspathPactLoader.class)
-@TestSecurity(user = ProviderStates.OPERATOR, roles = "qits:admin")
+@TestSecurity(user = ProviderStates.OPERATOR, roles = {"qits:admin", "qits:system"})
 class ConsumerPactVerificationTest {
 
   /** The provider's name in a pact: the repository name, not the application name. */

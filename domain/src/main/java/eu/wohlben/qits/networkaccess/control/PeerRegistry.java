@@ -132,12 +132,20 @@ public class PeerRegistry {
         .firstResultOptional();
   }
 
+  /** The application whose row wins over every other edge's: the WireGuard gateway (qits-3259). */
+  public static final String GATEWAY = "qits-gateway";
+
   /**
-   * The private edge configs and tunnel answers are rendered against: the most recent
-   * announcement. Empty until an edge has announced itself.
+   * The private edge configs and tunnel answers are rendered against: the {@value #GATEWAY} row
+   * when the gateway has reported, however old it is, else the most recent announcement. Empty
+   * until an edge has announced itself.
    */
   @Transactional
   public Optional<NaPrivateEdge> privateEdge() {
+    NaPrivateEdge gateway = NaPrivateEdge.findById(GATEWAY);
+    if (gateway != null) {
+      return Optional.of(gateway);
+    }
     return NaPrivateEdge.<NaPrivateEdge>findAll(
             Sort.descending("announcedAt").and("application"))
         .firstResultOptional();

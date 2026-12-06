@@ -35,7 +35,8 @@ import org.junit.jupiter.api.Test;
  * CLI's pacts) and {@code @qits/network-access-golden-masters} (the landing app's).
  *
  * <p>For each (state, operation) pair in {@link #INTERACTIONS} it runs the state ({@link
- * ProviderStates}), calls the operation as the operator holding {@code qits:admin}, freezes ids and
+ * ProviderStates}), calls the operation as the operator holding {@code qits:admin} and {@code
+ * qits:system} (the gateway's APIs admit only the latter), freezes ids and
  * instants ({@link Freezer}) and renders {@code golden-masters/<state-slug>/<operationId>.json}; then
  * {@code golden-masters/index.json} (format version 1). A {@code text/plain} answer (either
  * config) is recorded as one JSON string, as qits-system records its install script, and so is the
@@ -49,7 +50,7 @@ import org.junit.jupiter.api.Test;
  * committed {@code .json} no interaction produces any more; {@code -Dgolden.update=true} rewrites.
  */
 @QuarkusTest
-@TestSecurity(user = ProviderStates.OPERATOR, roles = "qits:admin")
+@TestSecurity(user = ProviderStates.OPERATOR, roles = {"qits:admin", "qits:system"})
 class GoldenMasterRecordingTest {
 
   static final int FORMAT_VERSION = 1;
@@ -78,6 +79,19 @@ class GoldenMasterRecordingTest {
               API + "/private-edge",
               null,
               200),
+          new Interaction(
+              ProviderStates.AN_ANNOUNCED_PRIVATE_EDGE,
+              "reportPrivateEdge",
+              "PUT",
+              API + "/private-edges/qits-gateway",
+              "{\"publicKey\":\""
+                  + Fixtures.EDGE_PUBLIC_KEY
+                  + "\",\"publicAddress\":\"46.224.171.33\",\"listenPort\":47812,"
+                  + "\"tunnelAddress\":\"100.96.0.1\",\"tunnelCidr\":\"100.96.0.0/24\","
+                  + "\"dnsAddress\":\"100.96.0.1\",\"mtu\":1380,\"domain\":\"wohlben.eu\","
+                  + "\"routedCidrs\":[\"10.231.0.0/20\"],"
+                  + "\"reportedAt\":\"2026-12-01T10:00:00Z\"}",
+              204),
           new Interaction(
               ProviderStates.AN_ANNOUNCED_PRIVATE_EDGE,
               "getCompanion",

@@ -105,7 +105,14 @@ free again at once.
   REPLACED). Among ACTIVE rows a public key, a tunnel address and a node's peer are unique, and so
   is a device's name per owner.
 - `na_node` — a qits-system target that joined, keyed by the target's id.
-- `na_private_edge` — what each private edge last announced about itself.
+- `na_private_edge` — what each private edge last announced about itself, or reported through
+  `PUT /private-edges/{application}` (`routed_cidrs`, no `event_id`; V2, qits-3259).
+
+**Which edge.** Configs and tunnel answers use the `qits-gateway` row when the gateway has
+reported, however old it is; else the newest row by `announced_at`. A report is validated: the
+addresses are IPv4 inside `tunnelCidr`, and each routed CIDR is an IPv4 network (/8 to /32) that
+overlaps neither the tunnel network nor another routed one. Until the gateway reports, nothing
+changes.
 
 A device's **owner** is the caller's `sub`: for a person, the idp user id that `UserDeleted` names;
 for a desk or a service, that client's id, which no `UserDeleted` matches (revoked by hand only).
@@ -126,7 +133,8 @@ for a desk or a service, that client's id, which no `UserDeleted` matches (revok
 | `POST /nodes/{targetId}/join` `{name, publicKey}` | 200, the node's tunnel answer (as `/peers/{id}/tunnel`); 403 another target's token; 409 no edge yet, a key another peer holds, or a full pool; 503 qits-system unreachable | write, or `qits:target-runner-registration` (checked) |
 | `GET /nodes/qits-node-tunnel` | `application/octet-stream`, the static helper a node's install line runs; `ETag` is its SHA-256, `X-Qits-Version` this service's version, a matching `If-None-Match` is 304 | read, `qits:target-runner-registration`, or `qits:target-runner` (the node's system runner keeps the helper current, qits-2385) |
 | `GET /companion` | `{image: "registry.qits.<domain>/qits/qits-network-access", version, entrypoint: "/work/companion/qits-access-companion", user: "65532:65532"}`, this service's own image and version | read |
-| `GET /private-edge` | the announced edge, or 404 | read |
+| `GET /private-edge` | the edge configs are rendered against (below), or 404; `routedCidrs` only when it routes networks | read |
+| `PUT /private-edges/{application}` `{publicKey, publicAddress, listenPort, tunnelAddress, tunnelCidr, dnsAddress, mtu, domain, routedCidrs, reportedAt}` | 204, stored unless the stored row is newer; 400 a field missing or wrong | `qits:system` |
 
 - **read**: `qits:admin`, `qits:admin-agent`, `qits:desk-admin`, `qits:desk`, `qits:agent`,
   `qits:system`. A config holds no secret, so it is a read.

@@ -1,9 +1,12 @@
 package eu.wohlben.qits.networkaccess.api;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import eu.wohlben.qits.networkaccess.control.RoutedCidrs;
 import eu.wohlben.qits.networkaccess.entity.NaNode;
 import eu.wohlben.qits.networkaccess.entity.NaPeer;
 import eu.wohlben.qits.networkaccess.entity.NaPrivateEdge;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -77,7 +80,11 @@ public final class NetworkAccessWire {
     }
   }
 
-  /** The edge half of a tunnel answer: what a client needs to reach the private edge. */
+  /**
+   * The edge half of a tunnel answer: what a client needs to reach the private edge. {@code
+   * routedCidrs} are the networks routed through it beyond {@code dnsAddress} (qits-3259); absent
+   * while it routes none, so the answer is then the one older clients know.
+   */
   public record EdgeDto(
       String publicKey,
       String publicAddress,
@@ -85,7 +92,8 @@ public final class NetworkAccessWire {
       String dnsAddress,
       String tunnelCidr,
       int mtu,
-      String domain) {
+      String domain,
+      @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> routedCidrs) {
 
     static EdgeDto of(NaPrivateEdge edge) {
       return new EdgeDto(
@@ -95,7 +103,8 @@ public final class NetworkAccessWire {
           edge.dnsAddress,
           edge.tunnelCidr,
           edge.mtu,
-          edge.domain);
+          edge.domain,
+          RoutedCidrs.of(edge.routedCidrs));
     }
   }
 
@@ -105,7 +114,10 @@ public final class NetworkAccessWire {
    */
   public record TunnelDto(UUID peerId, String tunnelIp, EdgeDto edge) {}
 
-  /** {@code GET /private-edge}: the announcement as it was stored. */
+  /**
+   * {@code GET /private-edge}: the announcement or report as it was stored. {@code routedCidrs} is
+   * absent while the edge routes nothing beyond its address.
+   */
   public record PrivateEdgeDto(
       String application,
       String publicKey,
@@ -116,7 +128,8 @@ public final class NetworkAccessWire {
       String dnsAddress,
       int mtu,
       String domain,
-      Instant announcedAt) {
+      Instant announcedAt,
+      @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> routedCidrs) {
 
     static PrivateEdgeDto of(NaPrivateEdge edge) {
       return new PrivateEdgeDto(
@@ -129,9 +142,27 @@ public final class NetworkAccessWire {
           edge.dnsAddress,
           edge.mtu,
           edge.domain,
-          edge.announcedAt);
+          edge.announcedAt,
+          RoutedCidrs.of(edge.routedCidrs));
     }
   }
+
+  /**
+   * {@code PUT /private-edges/{application}}: what an edge reports about itself (the gateway,
+   * qits-3259) — the fields of {@code PrivateEdgeAnnounced}, the networks it routes beyond {@code
+   * dnsAddress}, and when it reported (the call's time when absent).
+   */
+  public record PrivateEdgeReport(
+      String publicKey,
+      String publicAddress,
+      Integer listenPort,
+      String tunnelAddress,
+      String tunnelCidr,
+      String dnsAddress,
+      Integer mtu,
+      String domain,
+      List<String> routedCidrs,
+      Instant reportedAt) {}
 
   /**
    * {@code GET /companion}: how the CLI runs the companion — this service's own image, at exactly

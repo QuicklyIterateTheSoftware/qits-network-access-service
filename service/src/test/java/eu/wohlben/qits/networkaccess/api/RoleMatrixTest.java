@@ -78,6 +78,12 @@ class RoleMatrixTest {
         .post(JOIN)
         .then()
         .statusCode(401);
+    given()
+        .contentType(ContentType.JSON)
+        .body(PrivateEdgeReportTest.report(null))
+        .put(API + "/private-edges/qits-gateway")
+        .then()
+        .statusCode(401);
   }
 
   @Test

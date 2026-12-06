@@ -29,6 +29,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
       NetworkAccessWire.EdgeDto.class,
       NetworkAccessWire.TunnelDto.class,
       NetworkAccessWire.PrivateEdgeDto.class,
+      NetworkAccessWire.PrivateEdgeReport.class,
       NetworkAccessWire.CompanionDto.class,
       NetworkAccessWire.ErrorBody.class,
       PeerRegistered.class,

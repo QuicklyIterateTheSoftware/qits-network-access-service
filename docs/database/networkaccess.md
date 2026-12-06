@@ -35,11 +35,12 @@ erDiagram
     instant announced_at "not null"
     text dns_address "not null"
     text domain "not null"
-    uuid event_id "not null"
+    uuid event_id
     int listen_port "not null"
     int mtu "not null"
     text public_address "not null"
     text public_key "not null"
+    text routed_cidrs
     text tunnel_address "not null"
     text tunnel_cidr "not null"
   }

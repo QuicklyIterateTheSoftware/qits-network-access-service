@@ -260,6 +260,33 @@
             "strings": [],
             "listFilteredTo": null
           }
+        },
+        {
+          "operationId": "reportPrivateEdge",
+          "method": "PUT",
+          "path": "/network-access/api/private-edges/qits-gateway",
+          "body": {
+            "publicKey": "AAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAc=",
+            "publicAddress": "46.224.171.33",
+            "listenPort": 47812,
+            "tunnelAddress": "100.96.0.1",
+            "tunnelCidr": "100.96.0.0/24",
+            "dnsAddress": "100.96.0.1",
+            "mtu": 1380,
+            "domain": "wohlben.eu",
+            "routedCidrs": [
+              "10.231.0.0/20"
+            ],
+            "reportedAt": "2026-12-01T10:00:00Z"
+          },
+          "status": 204,
+          "file": "an-announced-private-edge/reportPrivateEdge.json",
+          "frozen": {
+            "ids": [],
+            "instants": [],
+            "strings": [],
+            "listFilteredTo": null
+          }
         }
       ]
     }
