@@ -86,6 +86,7 @@ class RoleMatrixTest {
         .then()
         .statusCode(401);
     given().get(API + "/private-edges/qits-gateway/peers").then().statusCode(401);
+    given().delete(API + "/private-edges/qits-gateway").then().statusCode(401);
   }
 
   @Test
@@ -112,6 +113,7 @@ class RoleMatrixTest {
         .post(JOIN)
         .then()
         .statusCode(403);
+    given().delete(API + "/private-edges/qits-edge-private").then().statusCode(403);
   }
 
   @Test

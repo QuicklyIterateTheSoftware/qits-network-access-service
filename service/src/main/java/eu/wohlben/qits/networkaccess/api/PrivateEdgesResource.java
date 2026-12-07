@@ -13,6 +13,7 @@ import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
@@ -45,6 +46,10 @@ import org.jboss.logging.Logger;
  * {@link WorkloadPrincipal} as {@code application:<application>}. The application comes from the
  * path, so there is no list of clients to configure. Another {@code qits:system} caller, and any
  * exchanged token ({@code act} claim), is 403.
+ *
+ * <p><b>The delete</b> removes an edge's row: the rollback of the gateway cutover deletes the
+ * {@code qits-gateway} row, so configs render with the private edge's key again. {@code qits:admin}
+ * and {@code qits:system}.
  */
 @Path("/private-edges")
 @Produces(MediaType.APPLICATION_JSON)
@@ -114,6 +119,26 @@ public class PrivateEdgesResource {
             report.domain(),
             report.routedCidrs(),
             report.reportedAt()));
+    return Response.noContent().build();
+  }
+
+  @DELETE
+  @Path("/{application}")
+  @RolesAllowed({Roles.ADMIN, Roles.SYSTEM})
+  @Operation(
+      operationId = "deletePrivateEdge",
+      summary =
+          "Delete an edge's row; configs then render against the remaining edge (the rollback of"
+              + " the gateway cutover deletes qits-gateway)")
+  @APIResponse(responseCode = "204", description = "Deleted")
+  @APIResponse(responseCode = "400", description = "The application is not a DNS label")
+  @APIResponse(responseCode = "404", description = "No row for this application")
+  public Response delete(@PathParam("application") String application) {
+    String caller = Callers.subject(identity);
+    if (!edges.remove(application)) {
+      throw NetworkAccessException.notFound("no private edge " + application);
+    }
+    LOG.infof("%s deleted the private edge %s", caller, application);
     return Response.noContent().build();
   }
 

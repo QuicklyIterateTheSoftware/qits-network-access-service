@@ -176,6 +176,13 @@ class GoldenMasterRecordingTest {
               200),
           new Interaction(
               ProviderStates.A_DEVICE_PEER_BEHIND_THE_GATEWAY,
+              "deletePrivateEdge",
+              "DELETE",
+              API + "/private-edges/qits-gateway",
+              null,
+              204),
+          new Interaction(
+              ProviderStates.A_DEVICE_PEER_BEHIND_THE_GATEWAY,
               "getPeerTunnel",
               "GET",
               API + "/peers/{peerId}/tunnel",

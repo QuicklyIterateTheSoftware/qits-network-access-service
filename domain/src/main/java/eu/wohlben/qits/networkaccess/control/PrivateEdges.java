@@ -23,6 +23,9 @@ import org.jboss.logging.Logger;
  *       is this server's clock, never the caller's; the caller's {@code reportedAt} is only logged.
  * </ul>
  *
+ * <p>{@link #remove} deletes a row ({@code DELETE /private-edges/{application}}): the rollback of the
+ * gateway cutover removes the gateway's row, so configs render against the private edge again.
+ *
  * <p>Each path writes every column, so a row never keeps a field the other path set: an
  * announcement clears {@code routed_cidrs}. Both refuse a value {@link EdgeFields} does not accept.
  */
@@ -170,6 +173,29 @@ public class PrivateEdges {
         edge.publicAddress,
         edge.listenPort,
         edge.eventId);
+    return true;
+  }
+
+  /**
+   * Deletes {@code application}'s row. Configs and tunnel answers then render against the next row
+   * {@link PeerRegistry#privateEdge} picks; an edge that announces again writes a new row.
+   *
+   * @return whether a row was deleted
+   * @throws NetworkAccessException 400 when the application is not a DNS label
+   */
+  @Transactional
+  public boolean remove(String application) {
+    if (!PeerValidation.isName(application)) {
+      throw NetworkAccessException.badRequest("the application is not a DNS label");
+    }
+    NaPrivateEdge edge = NaPrivateEdge.findById(application);
+    if (edge == null) {
+      return false;
+    }
+    edge.delete();
+    LOG.infof(
+        "the private edge %s (key %s, %s:%d) is deleted",
+        application, edge.publicKey, edge.publicAddress, edge.listenPort);
     return true;
   }
 

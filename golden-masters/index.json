@@ -11,6 +11,19 @@
       "dependsOn": [],
       "operations": [
         {
+          "operationId": "deletePrivateEdge",
+          "method": "DELETE",
+          "path": "/network-access/api/private-edges/qits-gateway",
+          "status": 204,
+          "file": "a-device-peer-behind-a-gateway-that-routes-the-overlay/deletePrivateEdge.json",
+          "frozen": {
+            "ids": [],
+            "instants": [],
+            "strings": [],
+            "listFilteredTo": null
+          }
+        },
+        {
           "operationId": "getPeer",
           "method": "GET",
           "path": "/network-access/api/peers/{peerId}",

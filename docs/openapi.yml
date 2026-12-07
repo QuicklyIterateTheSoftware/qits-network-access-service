@@ -702,6 +702,33 @@ paths:
       security:
       - SecurityScheme:
         - qits:system
+    delete:
+      summary: Delete an edge's row; configs then render against the remaining edge
+        (the rollback of the gateway cutover deletes qits-gateway)
+      operationId: deletePrivateEdge
+      parameters:
+      - name: application
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: Deleted
+        "400":
+          description: The application is not a DNS label
+        "404":
+          description: No row for this application
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      tags:
+      - Private Edges Resource
+      security:
+      - SecurityScheme:
+        - qits:admin
+        - qits:system
   /network-access/api/private-edges/{application}/peers:
     get:
       summary: "The ACTIVE peers an edge must hold, and their revision; with after=<revision>,\

@@ -151,6 +151,7 @@ for a desk or a service, that client's id, which no `UserDeleted` matches (revok
 | `GET /companion` | `{image: "registry.qits.<domain>/qits/qits-network-access", version, entrypoint: "/work/companion/qits-access-companion", user: "65532:65532"}`, this service's own image and version | read |
 | `GET /private-edge` | the edge configs are rendered against (below), or 404; `routedCidrs` only when it routes networks | read |
 | `PUT /private-edges/{application}` `{publicKey, publicAddress, listenPort, tunnelAddress, tunnelCidr, dnsAddress, mtu, domain, routedCidrs, reportedAt}` | 204, stored at this server's time (`reportedAt` is only logged); 400 a field missing or wrong; 403 a caller that is not the application's own service client | `qits:system`, as `<env>-<application>` |
+| `DELETE /private-edges/{application}` | 204, the row is deleted and configs render against the next row (the rollback of the gateway cutover deletes `qits-gateway`, so configs carry the private edge's key again); 400 not a DNS label; 404 no such row | `qits:admin`, `qits:system` |
 | `GET /private-edges/{application}/peers?after=<revision>&wait=25s` | `{revision, peers: [{peerId, kind, name, publicKey, tunnelIp}]}`, the ACTIVE peers by id; with `after` equal to the current revision it waits up to `wait` (at most 30 s) for a change, and the same revision after the wait means none | `qits:system` |
 
 - **read**: `qits:admin`, `qits:admin-agent`, `qits:desk-admin`, `qits:desk`, `qits:agent`,
