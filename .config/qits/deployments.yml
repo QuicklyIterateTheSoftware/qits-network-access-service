@@ -73,3 +73,12 @@ api-docs: /network-access/q/swagger-ui
 #                bearer the eventstream library and the telemetry exporters present, and the one the
 #                node join will ask qits-system's registration-check door with (section 5).
 resources: postgresql:db:qits_network_access, postgresql:eventstream:qits_network_access_eventstream, idp:client
+
+# Direct ingress, release A (qits-3260): the deployer hands the service the platform certificate
+# (QITS_TLS_CERT_FILE, QITS_TLS_KEY_FILE, QITS_SERVED_HOSTS), and qits-ingress-core turns on TLS on
+# 443 and the gate on 8080 and 443. The edge still owns the name and proxies to 8080 with a bearer,
+# which the gate accepts. The cutover is a later release with `ingress: direct`. A swarm secret
+# never changes in a running task, so a renewed certificate takes a restart. Revert: delete these
+# two lines, or set QITS_INGRESS_TLS_ENABLED=false with `qits deployments settings set`.
+tls: wildcard
+certificate_reload: restart

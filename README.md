@@ -330,6 +330,53 @@ released with the service image by the packaged java-service recipe; there is no
 own. The entrypoint and user in `application.properties` (`qits.network-access.companion.*`) move
 together with the Dockerfile's runtime stage.
 
+## Direct ingress (qits-3260)
+
+`network-access.qits.<domain>` is served by the private edge today. With `qits-ingress-core` the service
+takes its callers itself, so the edge can leave. Two switches, one release each:
+
+| `deployments.yml` | What happens |
+| --- | --- |
+| no `tls` key | Plain HTTP on 8080 behind the edge, no gate. |
+| `tls: wildcard` (now) | The deployer hands over the platform certificate. At run time the library turns on TLS on 443 (`certificate_reload: restart`), the gate on 8080 and 443, CORS, 421 for a TLS request to another name, and a 5 s shutdown delay. The edge still owns the name and proxies to 8080 with a bearer, which the gate accepts. |
+| `tls: wildcard` and `ingress: direct` | The cutover: qits-dns points the name at the service. Nothing changes inside it. |
+
+**The gate** accepts a `qits-platform` JWT, a `qits_tok_` (as a bearer or a Basic password,
+introspected at idp with this service's own idp client), `Basic oauth2:<JWT>` and a Basic client id
+and secret. The routes always see `Authorization: Bearer <JWT>`, so `@RolesAllowed` judges as
+before. Without a credential only `/network-access/q/health/*` answers, and the paths below; anything else is
+401. If idp cannot be reached, the answer is 503. Inbound `X-Qits-*` headers are dropped unless the
+caller holds a `qits:system` JWT.
+
+**No anonymous path; session paths for swagger-ui.** `/network-access/q/swagger-ui` and
+`/network-access/q/openapi` open with the `qits-session` cookie alone, as the edge let them. Tunnels
+that are up do not pass this service: a 401 here stops joins and peer updates, not traffic.
+
+**What the native image resolves.** A native image reads `application.properties` (and
+`META-INF/microprofile-config.properties`) at ordinal 0; the JVM build at 250. A line there for one
+of the library's keys could hold in every test and not ship. `NativeConfigResolutionTest` resolves
+the configuration the way the native image does and fails on such a line.
+
+**Every caller, proven on 8080 and 443** (`ingress/IngressCallersTest`), in the credential form its
+code sends:
+
+| Caller | Credential | What the test does |
+| --- | --- | --- |
+| qits-gateway's peer follower (`GET /private-edges/{application}/peers`, a long poll of up to 30 s) | its client-credentials JWT (`qits:system`) | a read, then a 1 s long poll held by the route, through the gate |
+| qits-bootstrap's host join and qits-system's join (`POST /nodes/{targetId}/join`, wire alias) | `qits:system` JWT | reaches the route |
+| A node's install line and qits-node-tunnel | the target's registration `qits_tok_` | `GET /nodes/qits-node-tunnel` reaches the route |
+| The system runner (`GET /nodes/{targetId}/tunnel`) | its target-runner JWT | reaches the route |
+| The landing app | a person's JWT, from the landing origin | CORS preflight and the peer list |
+| The `qits` CLI and its MCP service | a person's JWT; a `qits_tok_` | the peer list |
+| A signed-in browser (`api-docs`) | `qits-session` cookie | swagger-ui and the API document; the API stays refused |
+| The deployer's probe | none | `/network-access/q/health/ready`; everything else is 401 |
+
+The gate's idp calls are in the idp pact, made by the library's own `IdpCalls` in
+`IngressIdpPactTest`.
+
+**Revert:** delete `tls: wildcard`, or set `QITS_INGRESS_TLS_ENABLED=false` with `qits deployments
+settings set` and deploy again.
+
 ## Building
 
 `./mvnw verify` on a clone alone, with the platform Maven repository reachable. No docker: the suite

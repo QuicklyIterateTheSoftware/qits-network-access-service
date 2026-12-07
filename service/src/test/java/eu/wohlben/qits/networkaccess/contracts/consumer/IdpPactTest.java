@@ -90,9 +90,65 @@ class IdpPactTest {
               Trigger.operation("createPeer"), A_PERSON_LISTED_BY_A_SERVICE_CLIENT, "listUserSubjects")
           .header("Authorization", "{authorization}")
           .consumes("[].subject", "[].username");
+  // ---- qits-ingress-core's gate (qits-3260), made only with tls: wildcard ----------------------
+  // IngressIdpPactTest makes these rows with the library's own IdpCalls.
+
+  /** A caller's Basic client id and secret, relayed verbatim to {@code POST /idp/token}. */
+  static final GoldenInteraction GATE_GRANT =
+      GoldenInteraction.of(
+              Trigger.of("call", "call", "qits-ingress-core's gate (a Basic client id and secret)"),
+              "a service client with the system role",
+              "issueToken")
+          .header("Authorization", "{authorization}")
+          .consumes("access_token");
+
+  /** A {@code qits_tok_} value, asked about with this service's own client. */
+  static final GoldenInteraction GATE_INTROSPECT =
+      GoldenInteraction.of(
+              Trigger.of("call", "call", "qits-ingress-core's gate (a qits_tok_ value)"),
+              "a commissioned token",
+              "introspectToken")
+          .header("Authorization", "{authorization}")
+          .consumes("accessToken", "expiresIn");
+
+  /** idp's refusal of a deleted token: only the status is read. */
+  static final GoldenInteraction GATE_INTROSPECT_REFUSED =
+      GoldenInteraction.of(
+              Trigger.of("call", "call", "qits-ingress-core's gate (a deleted qits_tok_ value)"),
+              "a commissioned token that was deleted",
+              "introspectToken")
+          .header("Authorization", "{authorization}");
+
+  /** A browser's {@code qits-session} cookie on a session path. */
+  static final GoldenInteraction GATE_SESSION =
+      GoldenInteraction.of(
+              Trigger.of("call", "call", "qits-ingress-core's session gate (a session cookie)"),
+              "a signed-in person",
+              "introspectSession")
+          .header("Authorization", "{authorization}")
+          .consumes("userId", "expiresAt");
+
+  /** idp's answer for a session it does not know: only the status is read. */
+  static final GoldenInteraction GATE_SESSION_REFUSED =
+      GoldenInteraction.of(
+              Trigger.of("call", "call", "qits-ingress-core's session gate (an unknown cookie)"),
+              "no session with the given token",
+              "introspectSession")
+          .header("Authorization", "{authorization}");
 
   static final ConsumerPact PACT =
-      ConsumerPact.of(CONSUMER, IDP, MINT, DISCOVERY, JWKS, SUBJECTS);
+      ConsumerPact.of(
+          CONSUMER,
+          IDP,
+          MINT,
+          DISCOVERY,
+          JWKS,
+          SUBJECTS,
+          GATE_GRANT,
+          GATE_INTROSPECT,
+          GATE_INTROSPECT_REFUSED,
+          GATE_SESSION,
+          GATE_SESSION_REFUSED);
 
   private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -125,7 +181,7 @@ class IdpPactTest {
   @Test
   void everyInteractionCarriesBothReferences() {
     PACT.assertEveryInteractionCarriesBothReferences();
-    assertEquals(4, PACT.recorded().size(), "all four rows recorded: " + PACT.unrecorded());
+    assertEquals(9, PACT.recorded().size(), "all nine rows recorded: " + PACT.unrecorded());
   }
 
   private static String get(String url) throws Exception {
