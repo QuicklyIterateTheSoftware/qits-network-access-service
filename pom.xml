@@ -51,6 +51,7 @@
              moves with qits-maintenance's bump when the consumer releases a changed pact. -->
         <qits.landing-app-pacts-qits-network-access-service.version>2026.1204.65943</qits.landing-app-pacts-qits-network-access-service.version>
         <qits.platform-access-monorepo-pacts-qits-network-access-service.version>2026.1204.1813</qits.platform-access-monorepo-pacts-qits-network-access-service.version>
+        <qits.gateway-service-pacts-qits-network-access-service.version>2026.1206.222102</qits.gateway-service-pacts-qits-network-access-service.version>
         <!-- The datasource resilience pair (PatientPgDriver/DbRetry, and the rule that checks the
              block). They move together: the rule names the driver as a string. -->
         <qits.db-core.version>2026.1107.191249</qits.db-core.version>
@@ -132,6 +133,13 @@
                 <groupId>${project.groupId}</groupId>
                 <artifactId>qits-platform-access-monorepo-pacts-qits-network-access-service</artifactId>
                 <version>${qits.platform-access-monorepo-pacts-qits-network-access-service.version}</version>
+            </dependency>
+            <dependency>
+                <!-- Test scope at every declaration site: a consumer's pact, verified by
+                     ConsumerPactVerificationTest. -->
+                <groupId>${project.groupId}</groupId>
+                <artifactId>qits-gateway-service-pacts-qits-network-access-service</artifactId>
+                <version>${qits.gateway-service-pacts-qits-network-access-service.version}</version>
             </dependency>
             <dependency>
                 <groupId>${project.groupId}</groupId>
