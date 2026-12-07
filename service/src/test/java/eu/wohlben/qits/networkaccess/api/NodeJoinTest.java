@@ -21,6 +21,8 @@ import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestSecurity;
+import io.quarkus.test.security.oidc.Claim;
+import io.quarkus.test.security.oidc.OidcSecurity;
 import io.restassured.http.ContentType;
 import io.restassured.response.ValidatableResponse;
 import jakarta.inject.Inject;
@@ -326,8 +328,60 @@ class NodeJoinTest {
 
   @Test
   @TestSecurity(user = "a-node-runner", roles = "qits:target-runner")
-  void theRunnersBearerIsNotAdmittedYet() {
-    // No qits-system API says which target a runner client is; until one does, refused.
+  @OidcSecurity(
+      claims = {
+        @Claim(key = "context_kind", value = "target-runner"),
+        @Claim(key = "context_id", value = "00000000-0000-4000-8000-000000000001")
+      })
+  void thisTargetsRunnerReadsItsTunnelAnswerAndNoOtherTargets() {
+    fixtures.node(TARGET, "node-a", UUID.randomUUID(), Fixtures.key(6), "100.96.0.20");
+    fixtures.gateway();
+    given()
+        .get(NODES + "/" + TARGET + "/tunnel")
+        .then()
+        .statusCode(200)
+        .body("tunnelIp", equalTo("100.96.0.20"))
+        .body("edge.routedCidrs", equalTo(List.of("10.231.0.0/20")));
+    UUID other = UUID.fromString("00000000-0000-4000-8000-000000000002");
+    fixtures.node(other, "node-b", UUID.randomUUID(), Fixtures.key(7), "100.96.0.21");
+    given()
+        .get(NODES + "/" + other + "/tunnel")
+        .then()
+        .statusCode(403)
+        .body("message", equalTo(NodesResource.RUNNER_REFUSED));
+    // qits-system was never asked: the claims decide.
+    assertEquals(List.of(), asked);
+  }
+
+  @Test
+  @TestSecurity(user = "a-node-runner", roles = "qits:target-runner")
+  @OidcSecurity(claims = {@Claim(key = "context_kind", value = "target-runner")})
+  void aRunnerTokenWithoutAContextIdIsRefused() {
+    fixtures.node(TARGET, "node-a", UUID.randomUUID(), Fixtures.key(6), "100.96.0.20");
+    given().get(NODES + "/" + TARGET + "/tunnel").then().statusCode(403);
+  }
+
+  @Test
+  @TestSecurity(user = "a-node-mirror", roles = "qits:target-runner")
+  @OidcSecurity(
+      claims = {
+        @Claim(key = "context_kind", value = "node-mirror"),
+        @Claim(key = "context_id", value = "00000000-0000-4000-8000-000000000001")
+      })
+  void anotherKindForTheSameTargetIsRefused() {
+    fixtures.node(TARGET, "node-a", UUID.randomUUID(), Fixtures.key(6), "100.96.0.20");
+    given().get(NODES + "/" + TARGET + "/tunnel").then().statusCode(403);
+  }
+
+  @Test
+  @TestSecurity(user = "a-node-runner", roles = "qits:target-runner")
+  @OidcSecurity(
+      claims = {
+        @Claim(key = "context_kind", value = "target-runner"),
+        @Claim(key = "context_id", value = "00000000-0000-4000-8000-000000000001"),
+        @Claim(key = "act", value = "{\"sub\":\"dev-qits-something\"}")
+      })
+  void anExchangedRunnerTokenIsRefused() {
     fixtures.node(TARGET, "node-a", UUID.randomUUID(), Fixtures.key(6), "100.96.0.20");
     given().get(NODES + "/" + TARGET + "/tunnel").then().statusCode(403);
   }

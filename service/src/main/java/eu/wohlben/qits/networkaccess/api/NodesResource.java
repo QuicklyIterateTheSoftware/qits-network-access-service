@@ -36,6 +36,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.eclipse.microprofile.jwt.JsonWebToken;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.jboss.logging.Logger;
@@ -53,6 +54,13 @@ import org.jboss.logging.Logger;
  * {@value #VERSION_HEADER}, and a matching {@code If-None-Match} with 304 (qits-2385). A joined
  * node's system runner asks with its own bearer ({@code qits:target-runner}) every few minutes,
  * naming the digest of the binary its host runs, and installs the answer when it differs.
+ *
+ * <p><b>The tunnel answer</b> ({@code GET /nodes/{targetId}/tunnel}) admits the read set, this
+ * target's registration token (checked as the join), and this target's system runner: a {@code
+ * qits:target-runner} bearer whose idp claims name this target, {@code context_kind} {@value
+ * #RUNNER_KIND} and {@code context_id} the target's id. qits-idp states both on every token of a
+ * commissioned client; a token without {@code context_id}, or acting for another ({@code act}), is
+ * 403.
  */
 @Path("/nodes")
 @Produces(MediaType.APPLICATION_JSON)
@@ -164,7 +172,8 @@ public class NodesResource {
     Roles.DESK,
     Roles.AGENT,
     Roles.SYSTEM,
-    Roles.TARGET_RUNNER_REGISTRATION
+    Roles.TARGET_RUNNER_REGISTRATION,
+    Roles.TARGET_RUNNER
   })
   @Operation(
       operationId = "getNodeTunnelAnswer",
@@ -173,15 +182,21 @@ public class NodesResource {
   @APIResponse(responseCode = "200", description = "The tunnel parameters")
   @APIResponse(
       responseCode = "403",
-      description = "A registration token that is not this target's")
+      description = "A registration token or a runner's bearer that is not this target's")
   @APIResponse(responseCode = "404", description = "No such node, or it has no active peer")
   @APIResponse(responseCode = "409", description = "No private edge has announced itself")
   @APIResponse(responseCode = "503", description = "qits-system could not be asked")
   public TunnelDto tunnel(@PathParam("targetId") UUID targetId) {
-    if (identity.hasRole(Roles.TARGET_RUNNER_REGISTRATION)
-        && READ.stream().noneMatch(identity::hasRole)) {
-      // The same check as the join: only this target's token reads its answer.
-      registrations.targetName(targetId, Callers.subject(identity));
+    if (READ.stream().noneMatch(identity::hasRole)) {
+      if (identity.hasRole(Roles.TARGET_RUNNER_REGISTRATION)) {
+        // The same check as the join: only this target's token reads its answer.
+        registrations.targetName(targetId, Callers.subject(identity));
+      } else if (!isRunnerOf(targetId)) {
+        LOG.warnf(
+            "%s may not read node %s's tunnel answer: its token names another target, or none",
+            Callers.subject(identity), targetId);
+        throw NetworkAccessException.forbidden(RUNNER_REFUSED);
+      }
     }
     registry.node(targetId);
     NaPeer peer =
@@ -192,6 +207,33 @@ public class NodesResource {
         registry.privateEdge().orElseThrow(() -> NetworkAccessException.conflict(PeersResource.NO_EDGE));
     registry.servedConfig(peer.id, edge);
     return new TunnelDto(peer.id, peer.tunnelIp, EdgeDto.of(edge));
+  }
+
+  /** The idp's {@code context_kind} of a target's system runner client (qits-system). */
+  static final String RUNNER_KIND = "target-runner";
+
+  static final String RUNNER_REFUSED = "not this target's runner";
+
+  /**
+   * Whether the caller is {@code targetId}'s own system runner, by its idp claims: {@code
+   * context_kind} {@value #RUNNER_KIND} and {@code context_id} the target's id, acting for no one.
+   */
+  private boolean isRunnerOf(UUID targetId) {
+    if (!identity.hasRole(Roles.TARGET_RUNNER)
+        || !(identity.getPrincipal() instanceof JsonWebToken jwt)
+        || jwt.containsClaim("act")) {
+      return false;
+    }
+    return RUNNER_KIND.equals(claim(jwt, "context_kind"))
+        && targetId.toString().equals(claim(jwt, "context_id"));
+  }
+
+  private static String claim(JsonWebToken jwt, String name) {
+    Object value = jwt.getClaim(name);
+    if (value instanceof jakarta.json.JsonString json) {
+      return json.getString();
+    }
+    return value == null ? null : value.toString();
   }
 
   /** The read set: callers that read every node anyway, so no target check applies. */

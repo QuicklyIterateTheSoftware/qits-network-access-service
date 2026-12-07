@@ -380,7 +380,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/TunnelDto"
         "403":
-          description: A registration token that is not this target's
+          description: A registration token or a runner's bearer that is not this
+            target's
         "404":
           description: "No such node, or it has no active peer"
         "409":
@@ -400,6 +401,7 @@ paths:
         - qits:agent
         - qits:system
         - qits:target-runner-registration
+        - qits:target-runner
   /network-access/api/peers:
     get:
       summary: "The peers, newest first"

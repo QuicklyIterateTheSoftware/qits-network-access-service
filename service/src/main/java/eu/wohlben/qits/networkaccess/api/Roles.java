@@ -40,7 +40,9 @@ public final class Roles {
 
   /**
    * A joined node's system runner, by its own long-lived client (qits-2385): admitted to the
-   * helper binary only, which it keeps current on its host. Nothing else.
+   * helper binary, which it keeps current on its host, and to its own node's tunnel answer (its idp
+   * claims {@code context_kind} and {@code context_id} must name that target; qits-3259). Nothing
+   * else.
    */
   public static final String TARGET_RUNNER = "qits:target-runner";
 
