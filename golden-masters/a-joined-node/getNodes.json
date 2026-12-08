@@ -8,6 +8,7 @@
     "peer": {
       "id": "00000000-0000-4000-8000-000000000001",
       "kind": "NODE",
+      "management": "PLATFORM",
       "name": "node-a",
       "publicKey": "AAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAc=",
       "tunnelIp": "100.96.0.11",

@@ -22,6 +22,8 @@ components:
           type: string
         publicKey:
           type: string
+        management:
+          type: string
     EdgeDto:
       type: object
       properties:
@@ -100,6 +102,8 @@ components:
         id:
           $ref: "#/components/schemas/UUID"
         kind:
+          type: string
+        management:
           type: string
         name:
           type: string
@@ -411,6 +415,10 @@ paths:
         in: query
         schema:
           type: string
+      - name: management
+        in: query
+        schema:
+          type: string
       - name: owner
         in: query
         schema:
@@ -429,7 +437,7 @@ paths:
                 items:
                   $ref: "#/components/schemas/PeerDto"
         "400":
-          description: An unknown kind or status
+          description: "An unknown kind, management or status"
         "401":
           description: Not Authorized
         "403":
@@ -457,7 +465,7 @@ paths:
         "201":
           description: The new DEVICE peer
         "400":
-          description: A bad name or public key
+          description: "A bad name, public key or management"
         "409":
           description: "A duplicate public key, a duplicate name, or a full address\
             \ pool"
@@ -542,6 +550,40 @@ paths:
         - qits:desk-admin
         - qits:desk
         - qits:agent
+        - qits:system
+  /network-access/api/peers/{peerId}/claim:
+    post:
+      summary: Mark the caller's device as a CLI connection; idempotent on one
+      operationId: claimPeer
+      parameters:
+      - name: peerId
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      responses:
+        "200":
+          description: "The peer, managed by CLI"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PeerDto"
+        "403":
+          description: Another person's device
+        "404":
+          description: No such peer
+        "409":
+          description: "A node, or a revoked peer"
+        "401":
+          description: Not Authorized
+      tags:
+      - Peers Resource
+      security:
+      - SecurityScheme:
+        - qits:admin
+        - qits:admin-agent
+        - qits:desk-admin
+        - qits:desk
         - qits:system
   /network-access/api/peers/{peerId}/config:
     get:

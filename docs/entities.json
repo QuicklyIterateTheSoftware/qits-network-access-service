@@ -37,6 +37,14 @@
       ],
       "operations" : [
         {
+          "operationId" : "claimPeer",
+          "method" : "POST",
+          "path" : "/peers/{peerId}/claim",
+          "dto" : "eu.wohlben.qits.networkaccess.api.NetworkAccessWire$PeerDto",
+          "kind" : "returns",
+          "cardinality" : "single"
+        },
+        {
           "operationId" : "createPeer",
           "method" : "POST",
           "path" : "/peers",
@@ -156,6 +164,14 @@
         }
       ],
       "operations" : [
+        {
+          "operationId" : "claimPeer",
+          "method" : "POST",
+          "path" : "/peers/{peerId}/claim",
+          "dto" : "eu.wohlben.qits.networkaccess.api.NetworkAccessWire$PeerDto",
+          "kind" : "returns",
+          "cardinality" : "single"
+        },
         {
           "operationId" : "createPeer",
           "method" : "POST",
@@ -278,6 +294,14 @@
         }
       ],
       "operations" : [
+        {
+          "operationId" : "claimPeer",
+          "method" : "POST",
+          "path" : "/peers/{peerId}/claim",
+          "dto" : "eu.wohlben.qits.networkaccess.api.NetworkAccessWire$PeerDto",
+          "kind" : "returns",
+          "cardinality" : "single"
+        },
         {
           "operationId" : "createPeer",
           "method" : "POST",

@@ -229,6 +229,67 @@ class PeersApiTest {
   }
 
   @Test
+  void aDeviceIsManagedByHandUnlessTheCliSaysOtherwise() {
+    given()
+        .contentType(ContentType.JSON)
+        .body(Map.of("name", "phone", "publicKey", Fixtures.key(2)))
+        .post(PEERS)
+        .then()
+        .statusCode(201)
+        .body("kind", equalTo("DEVICE"))
+        .body("management", equalTo("MANUAL"));
+    given()
+        .contentType(ContentType.JSON)
+        .body(Map.of("name", "laptop", "publicKey", Fixtures.key(3), "management", "cli"))
+        .post(PEERS)
+        .then()
+        .statusCode(201)
+        .body("management", equalTo("CLI"));
+    for (String refused : List.of("PLATFORM", "TOASTER")) {
+      given()
+          .contentType(ContentType.JSON)
+          .body(Map.of("name", "other", "publicKey", Fixtures.key(4), "management", refused))
+          .post(PEERS)
+          .then()
+          .statusCode(400);
+    }
+    UUID target = UUID.randomUUID();
+    fixtures.node(target, "node-a", UUID.randomUUID(), Fixtures.key(9), "100.96.0.20");
+    given()
+        .queryParam("management", "PLATFORM")
+        .get(PEERS)
+        .then()
+        .body("name", contains("node-a"));
+    given().queryParam("management", "CLI").get(PEERS).then().body("name", contains("laptop"));
+    given().queryParam("management", "MANUAL").get(PEERS).then().body("name", contains("phone"));
+    given().queryParam("management", "TOASTER").get(PEERS).then().statusCode(400);
+  }
+
+  @Test
+  void theOwnerClaimsADeviceAsACliConnection() {
+    String id = create("laptop", Fixtures.key(2));
+    given().post(PEERS + "/" + id + "/claim").then().statusCode(200).body("management", equalTo("CLI"));
+    given().post(PEERS + "/" + id + "/claim").then().statusCode(200).body("management", equalTo("CLI"));
+    given().get(PEERS + "/" + id).then().body("management", equalTo("CLI"));
+    assertEquals(1, events.size(), "a claim publishes nothing: " + events);
+
+    UUID others = UUID.randomUUID();
+    fixtures.device(others, "phone", Fixtures.key(3), "100.96.0.30", "someone-else");
+    given().post(PEERS + "/" + others + "/claim").then().statusCode(403);
+    given().get(PEERS + "/" + others).then().body("management", equalTo("MANUAL"));
+
+    UUID nodePeer = UUID.randomUUID();
+    fixtures.node(UUID.randomUUID(), "node-a", nodePeer, Fixtures.key(4), "100.96.0.31");
+    given().post(PEERS + "/" + nodePeer + "/claim").then().statusCode(409);
+
+    String revoked = create("old", Fixtures.key(5));
+    given().post(PEERS + "/" + revoked + "/revoke").then().statusCode(200);
+    given().post(PEERS + "/" + revoked + "/claim").then().statusCode(409);
+
+    given().post(PEERS + "/" + UUID.randomUUID() + "/claim").then().statusCode(404);
+  }
+
+  @Test
   void theListIsNewestFirstAndFilters() {
     fixtures.node(UUID.randomUUID(), "node-a", UUID.randomUUID(), Fixtures.key(9), "100.96.0.20");
     String first = create("first", Fixtures.key(2));

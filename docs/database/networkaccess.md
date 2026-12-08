@@ -20,6 +20,7 @@ erDiagram
     instant created_at "not null"
     text created_by "not null"
     text kind "not null"
+    text management "not null"
     text name "not null"
     text owner_user_id
     text public_key "not null"

@@ -6,6 +6,7 @@ import eu.wohlben.qits.networkaccess.entity.NaNode;
 import eu.wohlben.qits.networkaccess.entity.NaPeer;
 import eu.wohlben.qits.networkaccess.entity.NaPrivateEdge;
 import eu.wohlben.qits.networkaccess.entity.PeerKind;
+import eu.wohlben.qits.networkaccess.entity.PeerManagement;
 import eu.wohlben.qits.networkaccess.entity.PeerStatus;
 import eu.wohlben.qits.networkaccess.entity.RevokeReason;
 import eu.wohlben.qits.networkaccess.events.PeerRegistered;
@@ -71,16 +72,21 @@ public class PeerRegistry {
   // --- reads ----------------------------------------------------------------------------------
 
   /**
-   * Peers, newest first, filtered by whichever of {@code kind}, {@code status} and {@code owner} is
-   * non-null.
+   * Peers, newest first, filtered by whichever of {@code kind}, {@code management}, {@code status}
+   * and {@code owner} is non-null.
    */
   @Transactional
-  public List<NaPeer> list(PeerKind kind, PeerStatus status, String owner) {
+  public List<NaPeer> list(
+      PeerKind kind, PeerManagement management, PeerStatus status, String owner) {
     List<String> where = new ArrayList<>();
     Map<String, Object> params = new java.util.HashMap<>();
     if (kind != null) {
       where.add("kind = :kind");
       params.put("kind", kind);
+    }
+    if (management != null) {
+      where.add("management = :management");
+      params.put("management", management);
     }
     if (status != null) {
       where.add("status = :status");
@@ -193,21 +199,32 @@ public class PeerRegistry {
 
   // --- writes ---------------------------------------------------------------------------------
 
+  /** {@link #registerDevice(String, String, PeerManagement, String, String)}, managed by hand. */
+  public NaPeer registerDevice(String name, String publicKey, String owner, String caller) {
+    return registerDevice(name, publicKey, PeerManagement.MANUAL, owner, caller);
+  }
+
   /**
-   * Registers a DEVICE peer owned by {@code owner} (the caller's {@code sub}). 400 for a bad name or
-   * key, 409 for a duplicate key, a duplicate name among the owner's ACTIVE peers, or a full pool.
+   * Registers a DEVICE peer owned by {@code owner} (the caller's {@code sub}), kept by {@code
+   * management}: CLI or MANUAL (400 for PLATFORM, which only a node join makes). 400 for a bad name
+   * or key, 409 for a duplicate key, a duplicate name among the owner's ACTIVE peers, or a full pool.
    * Must be called outside a transaction: each attempt runs in its own. The owner's name for the
    * event's {@code ownerName} is asked first, so no lookup runs inside a transaction.
    */
-  public NaPeer registerDevice(String name, String publicKey, String owner, String caller) {
+  public NaPeer registerDevice(
+      String name, String publicKey, PeerManagement management, String owner, String caller) {
     String validName = PeerValidation.name(name);
     String validKey = PeerValidation.publicKey(publicKey);
+    if (management == PeerManagement.PLATFORM) {
+      throw NetworkAccessException.badRequest("a device is managed by CLI or MANUAL, never PLATFORM");
+    }
     String ownerName = userNames.of(owner).orElse(null);
     for (int attempt = 1; ; attempt++) {
       try {
         NaPeer peer =
             QuarkusTransaction.requiringNew()
-                .call(() -> insertDevice(validName, validKey, owner, ownerName, caller));
+                .call(
+                    () -> insertDevice(validName, validKey, management, owner, ownerName, caller));
         LOG.infof("%s registered the device peer %s as %s", caller, peer.id, peer.tunnelIp);
         return peer;
       } catch (RuntimeException e) {
@@ -227,7 +244,12 @@ public class PeerRegistry {
   }
 
   private NaPeer insertDevice(
-      String name, String publicKey, String owner, String ownerName, String caller) {
+      String name,
+      String publicKey,
+      PeerManagement management,
+      String owner,
+      String ownerName,
+      String caller) {
     if (NaPeer.count("publicKey = ?1 and status = ?2", publicKey, PeerStatus.ACTIVE) > 0) {
       throw NetworkAccessException.conflict(DUPLICATE_KEY);
     }
@@ -239,6 +261,7 @@ public class PeerRegistry {
     NaPeer peer = new NaPeer();
     peer.id = Ids.newId();
     peer.kind = PeerKind.DEVICE;
+    peer.management = management;
     peer.name = name;
     peer.publicKey = publicKey;
     peer.tunnelIp = addresses.next();
@@ -250,6 +273,30 @@ public class PeerRegistry {
     NaPeer.flush();
     bus.publish(registered(peer, ownerName, null));
     changes.afterCommit();
+    return peer;
+  }
+
+  /**
+   * The qits CLI claims a device it runs (qits-3503): a MANUAL device becomes a CLI connection, so
+   * the lists stop asking a person to download its config. Idempotent on a CLI one. 404 for no such
+   * peer, 403 for another person's device, 409 for a node or a revoked peer.
+   */
+  @Transactional
+  public NaPeer claim(UUID id, String caller) {
+    NaPeer peer = get(id);
+    if (peer.kind != PeerKind.DEVICE) {
+      throw NetworkAccessException.conflict("only a device can be a CLI connection");
+    }
+    if (!caller.equals(peer.ownerUserId)) {
+      throw NetworkAccessException.forbidden("only the device's owner may claim it");
+    }
+    if (peer.status != PeerStatus.ACTIVE) {
+      throw NetworkAccessException.conflict("the peer is revoked");
+    }
+    if (peer.management != PeerManagement.CLI) {
+      peer.management = PeerManagement.CLI;
+      LOG.infof("%s claimed the device peer %s as a CLI connection", caller, peer.id);
+    }
     return peer;
   }
 
@@ -359,6 +406,7 @@ public class PeerRegistry {
     NaPeer peer = new NaPeer();
     peer.id = Ids.newId();
     peer.kind = PeerKind.NODE;
+    peer.management = PeerManagement.PLATFORM;
     peer.name = name;
     peer.publicKey = publicKey;
     peer.tunnelIp = keepable(kept) ? kept : addresses.next();

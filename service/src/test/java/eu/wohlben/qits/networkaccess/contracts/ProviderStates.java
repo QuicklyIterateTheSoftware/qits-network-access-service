@@ -40,6 +40,14 @@ public class ProviderStates {
 
   public static final String A_TARGET_TO_JOIN = "a target to join behind an announced private edge";
 
+  /**
+   * The same store as {@link #AN_ANNOUNCED_PRIVATE_EDGE}, for the qits CLI's registration of its
+   * companion as a CLI connection (qits-3503): a state of its own, so its {@code createPeer} is
+   * recorded with {@code management} beside the page's, which sends none.
+   */
+  public static final String A_WORKSTATION_TO_CONNECT =
+      "a workstation to connect behind an announced private edge";
+
   /** Who the recordings call as, and who owns the staged device: the operator's own {@code sub}. */
   public static final String OPERATOR = "operator";
 
@@ -85,6 +93,7 @@ public class ProviderStates {
     states.put(A_JOINED_NODE, this::aJoinedNode);
     states.put(A_TARGET_TO_JOIN, this::aTargetToJoin);
     states.put(A_DEVICE_PEER_BEHIND_THE_GATEWAY, this::aDevicePeerBehindTheGateway);
+    states.put(A_WORKSTATION_TO_CONNECT, this::anAnnouncedPrivateEdge);
   }
 
   public Set<String> names() {

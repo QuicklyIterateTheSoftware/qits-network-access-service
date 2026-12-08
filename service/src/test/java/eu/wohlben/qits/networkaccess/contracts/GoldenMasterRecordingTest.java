@@ -74,6 +74,15 @@ class GoldenMasterRecordingTest {
               "{\"name\":\"laptop\",\"publicKey\":\"" + Fixtures.key(2) + "\"}",
               201),
           new Interaction(
+              ProviderStates.A_WORKSTATION_TO_CONNECT,
+              "createPeer",
+              "POST",
+              API + "/peers",
+              "{\"name\":\"workstation\",\"publicKey\":\""
+                  + Fixtures.key(2)
+                  + "\",\"management\":\"CLI\"}",
+              201),
+          new Interaction(
               ProviderStates.AN_ANNOUNCED_PRIVATE_EDGE,
               "getPrivateEdge",
               "GET",
@@ -130,6 +139,13 @@ class GoldenMasterRecordingTest {
               "revokePeer",
               "POST",
               API + "/peers/{peerId}/revoke",
+              null,
+              200),
+          new Interaction(
+              ProviderStates.A_DEVICE_PEER,
+              "claimPeer",
+              "POST",
+              API + "/peers/{peerId}/claim",
               null,
               200),
           new Interaction(

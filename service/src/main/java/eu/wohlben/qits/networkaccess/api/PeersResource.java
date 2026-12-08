@@ -10,6 +10,7 @@ import eu.wohlben.qits.networkaccess.control.PeerRegistry;
 import eu.wohlben.qits.networkaccess.entity.NaPeer;
 import eu.wohlben.qits.networkaccess.entity.NaPrivateEdge;
 import eu.wohlben.qits.networkaccess.entity.PeerKind;
+import eu.wohlben.qits.networkaccess.entity.PeerManagement;
 import eu.wohlben.qits.networkaccess.entity.PeerStatus;
 import eu.wohlben.qits.networkaccess.entity.RevokeReason;
 import io.quarkus.security.identity.SecurityIdentity;
@@ -57,9 +58,10 @@ public class PeersResource {
   @GET
   @Operation(operationId = "getPeers", summary = "The peers, newest first")
   @APIResponse(responseCode = "200", description = "The peers matching every given filter")
-  @APIResponse(responseCode = "400", description = "An unknown kind or status")
+  @APIResponse(responseCode = "400", description = "An unknown kind, management or status")
   public List<PeerDto> list(
       @QueryParam("kind") String kind,
+      @QueryParam("management") String management,
       @QueryParam("status") String status,
       @QueryParam("owner") String owner) {
     String ownerFilter =
@@ -68,7 +70,11 @@ public class PeersResource {
             : "me".equals(owner) ? Callers.subject(identity) : owner;
     NaPrivateEdge edge = registry.privateEdge().orElse(null);
     return registry
-        .list(parse(PeerKind.class, "kind", kind), parse(PeerStatus.class, "status", status), ownerFilter)
+        .list(
+            parse(PeerKind.class, "kind", kind),
+            parse(PeerManagement.class, "management", management),
+            parse(PeerStatus.class, "status", status),
+            ownerFilter)
         .stream()
         .map(peer -> PeerDto.of(peer, edge))
         .toList();
@@ -90,7 +96,7 @@ public class PeersResource {
       operationId = "createPeer",
       summary = "Add a device peer owned by the caller, at the lowest free tunnel address")
   @APIResponse(responseCode = "201", description = "The new DEVICE peer")
-  @APIResponse(responseCode = "400", description = "A bad name or public key")
+  @APIResponse(responseCode = "400", description = "A bad name, public key or management")
   @APIResponse(
       responseCode = "409",
       description = "A duplicate public key, a duplicate name, or a full address pool")
@@ -99,10 +105,30 @@ public class PeersResource {
       throw NetworkAccessException.badRequest("a body {name, publicKey} is required");
     }
     String caller = Callers.subject(identity);
-    NaPeer peer = registry.registerDevice(request.name(), request.publicKey(), caller, caller);
+    PeerManagement management =
+        request.management() == null || request.management().isBlank()
+            ? PeerManagement.MANUAL
+            : parse(PeerManagement.class, "management", request.management());
+    NaPeer peer =
+        registry.registerDevice(request.name(), request.publicKey(), management, caller, caller);
     return Response.status(Response.Status.CREATED)
         .entity(PeerDto.of(peer, registry.privateEdge().orElse(null)))
         .build();
+  }
+
+  @POST
+  @Path("/{peerId}/claim")
+  @RolesAllowed({Roles.ADMIN, Roles.ADMIN_AGENT, Roles.DESK_ADMIN, Roles.DESK, Roles.SYSTEM})
+  @Operation(
+      operationId = "claimPeer",
+      summary = "Mark the caller's device as a CLI connection; idempotent on one")
+  @APIResponse(responseCode = "200", description = "The peer, managed by CLI")
+  @APIResponse(responseCode = "403", description = "Another person's device")
+  @APIResponse(responseCode = "404", description = "No such peer")
+  @APIResponse(responseCode = "409", description = "A node, or a revoked peer")
+  public PeerDto claim(@PathParam("peerId") UUID peerId) {
+    NaPeer peer = registry.claim(peerId, Callers.subject(identity));
+    return PeerDto.of(peer, registry.privateEdge().orElse(null));
   }
 
   @POST

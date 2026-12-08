@@ -18,8 +18,12 @@ public final class NetworkAccessWire {
 
   private NetworkAccessWire() {}
 
-  /** {@code POST /peers}: a device's name and the public key it generated itself. */
-  public record CreatePeerRequest(String name, String publicKey) {}
+  /**
+   * {@code POST /peers}: a device's name, the public key it generated itself, and who keeps its
+   * config current (qits-3503): {@code CLI} for the qits CLI's companion, {@code MANUAL} (the
+   * default when absent) for a config a person downloads.
+   */
+  public record CreatePeerRequest(String name, String publicKey, String management) {}
 
   /**
    * {@code POST /nodes/{targetId}/join}: the node's name (its host name; qits-system's target name
@@ -29,12 +33,15 @@ public final class NetworkAccessWire {
 
   /**
    * One peer. {@code ownerUserId} is set for a DEVICE, {@code targetId} for a NODE. {@code
-   * configCurrent} (qits-3259) is false when the edge routes networks the peer's last served config
-   * did not carry: the peer must import its config again to reach them.
+   * management} (qits-3503) says who keeps its config current: PLATFORM (a node's runner daemon),
+   * CLI (the qits CLI) or MANUAL (a person, who downloads it again). {@code configCurrent}
+   * (qits-3259) is false when the edge routes networks the peer's last served config did not carry:
+   * the peer must import its config again to reach them.
    */
   public record PeerDto(
       UUID id,
       String kind,
+      String management,
       String name,
       String publicKey,
       String tunnelIp,
@@ -52,6 +59,7 @@ public final class NetworkAccessWire {
       return new PeerDto(
           peer.id,
           peer.kind.name(),
+          peer.management.name(),
           peer.name,
           peer.publicKey,
           peer.tunnelIp,

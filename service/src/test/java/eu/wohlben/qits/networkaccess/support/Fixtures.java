@@ -4,6 +4,7 @@ import eu.wohlben.qits.networkaccess.entity.NaNode;
 import eu.wohlben.qits.networkaccess.entity.NaPeer;
 import eu.wohlben.qits.networkaccess.entity.NaPrivateEdge;
 import eu.wohlben.qits.networkaccess.entity.PeerKind;
+import eu.wohlben.qits.networkaccess.entity.PeerManagement;
 import eu.wohlben.qits.networkaccess.entity.PeerStatus;
 import eu.wohlben.qits.eventstream.QitsEvent;
 import eu.wohlben.qits.eventstream.QitsEventBus;
@@ -96,6 +97,7 @@ public class Fixtures {
     NaPeer peer = new NaPeer();
     peer.id = id;
     peer.kind = PeerKind.DEVICE;
+    peer.management = PeerManagement.MANUAL;
     peer.name = name;
     peer.publicKey = key;
     peer.tunnelIp = tunnelIp;
@@ -119,6 +121,7 @@ public class Fixtures {
     NaPeer peer = new NaPeer();
     peer.id = peerId;
     peer.kind = PeerKind.NODE;
+    peer.management = PeerManagement.PLATFORM;
     peer.name = name;
     peer.publicKey = key;
     peer.tunnelIp = tunnelIp;
