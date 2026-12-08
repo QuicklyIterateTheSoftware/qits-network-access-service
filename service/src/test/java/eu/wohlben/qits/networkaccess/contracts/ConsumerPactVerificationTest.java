@@ -133,4 +133,9 @@ class ConsumerPactVerificationTest {
   Map<String, String> aDevicePeerBehindTheGateway() {
     return states.params(ProviderStates.A_DEVICE_PEER_BEHIND_THE_GATEWAY);
   }
+
+  @State(ProviderStates.A_WORKSTATION_TO_CONNECT)
+  Map<String, String> aWorkstationToConnect() {
+    return states.params(ProviderStates.A_WORKSTATION_TO_CONNECT);
+  }
 }

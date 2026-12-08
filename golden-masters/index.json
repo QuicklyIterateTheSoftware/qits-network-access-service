@@ -324,6 +324,38 @@
       ]
     },
     {
+      "name": "a workstation to connect behind an announced private edge",
+      "slug": "a-workstation-to-connect-behind-an-announced-private-edge",
+      "params": {
+        "publicKey": "AAAAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAc="
+      },
+      "dependsOn": [],
+      "operations": [
+        {
+          "operationId": "createPeer",
+          "method": "POST",
+          "path": "/network-access/api/peers",
+          "body": {
+            "name": "workstation",
+            "publicKey": "AAAAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAc=",
+            "management": "CLI"
+          },
+          "status": 201,
+          "file": "a-workstation-to-connect-behind-an-announced-private-edge/createPeer.json",
+          "frozen": {
+            "ids": [
+              "$.id"
+            ],
+            "instants": [
+              "$.createdAt"
+            ],
+            "strings": [],
+            "listFilteredTo": null
+          }
+        }
+      ]
+    },
+    {
       "name": "an announced private edge",
       "slug": "an-announced-private-edge",
       "params": {
