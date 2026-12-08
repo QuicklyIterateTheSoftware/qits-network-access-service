@@ -134,6 +134,13 @@ class GoldenMasterRecordingTest {
               200),
           new Interaction(
               ProviderStates.A_DEVICE_PEER,
+              "claimPeer",
+              "POST",
+              API + "/peers/{peerId}/claim",
+              null,
+              200),
+          new Interaction(
+              ProviderStates.A_DEVICE_PEER,
               "getPeerConfig",
               "GET",
               API + "/peers/{peerId}/config",

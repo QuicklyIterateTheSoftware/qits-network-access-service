@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The design page's role matrix, door by door: no door answers an anonymous caller (401), every
- * read admits {@code qits:agent}, the three writes (add a device, revoke, join a node) refuse it
+ * read admits {@code qits:agent}, the writes (add a device, claim, revoke, join a node) refuse it
  * (403) and admit each role of the write set. The registration token's two doors are in {@code
  * NodeJoinTest}. Each test names exactly one role, so the identity holds that role and nothing else.
  */
@@ -73,6 +73,7 @@ class RoleMatrixTest {
         .then()
         .statusCode(401);
     given().post(API + "/peers/" + PEER + "/revoke").then().statusCode(401);
+    given().post(API + "/peers/" + PEER + "/claim").then().statusCode(401);
     given()
         .contentType(ContentType.JSON)
         .body(Map.of("name", "node-b", "publicKey", Fixtures.key(10)))
@@ -107,6 +108,7 @@ class RoleMatrixTest {
         .then()
         .statusCode(403);
     given().post(API + "/peers/" + PEER + "/revoke").then().statusCode(403);
+    given().post(API + "/peers/" + PEER + "/claim").then().statusCode(403);
     given()
         .contentType(ContentType.JSON)
         .body(Map.of("name", "node-b", "publicKey", Fixtures.key(10)))
@@ -161,12 +163,17 @@ class RoleMatrixTest {
   }
 
   private void writes() {
-    given()
-        .contentType(ContentType.JSON)
-        .body(Map.of("name", "x", "publicKey", Fixtures.key(9)))
-        .post(API + "/peers")
-        .then()
-        .statusCode(201);
+    String own =
+        given()
+            .contentType(ContentType.JSON)
+            .body(Map.of("name", "x", "publicKey", Fixtures.key(9)))
+            .post(API + "/peers")
+            .then()
+            .statusCode(201)
+            .extract()
+            .path("id");
+    // A claim is the owner's: the caller's own device.
+    given().post(API + "/peers/" + own + "/claim").then().statusCode(200);
     given().post(API + "/peers/" + PEER + "/revoke").then().statusCode(200);
     // The write set joins without asking qits-system (an operator's repair).
     given()

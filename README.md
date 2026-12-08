@@ -109,6 +109,11 @@ free again at once.
   `PUT /private-edges/{application}` (`routed_cidrs`, no `event_id`; V2, qits-3259).
 - `na_peer.config_routed_cidrs` (V3) — the routed networks the peer's last served config, app
   config, tunnel answer or join answer carried; `configCurrent` compares it with the edge's.
+- `na_peer.management` (V4, qits-3503) — who keeps the peer's config current, set when it is made:
+  `PLATFORM` for a NODE (its runner daemon), `CLI` for the companion of `qits network-access up`
+  (the CLI brings it onto each new config), `MANUAL` for a config a person downloaded (a person
+  downloads it again). V4 made every older DEVICE `MANUAL`: nothing stored told a companion from a
+  phone. The CLI claims its own device (`POST /peers/{id}/claim`) on its next `up` or `status`.
 
 **Which edge.** Configs and tunnel answers use the `qits-gateway` row when the gateway has
 reported, however old it is; else the newest row by `announced_at`. A report is validated: the
@@ -137,9 +142,10 @@ for a desk or a service, that client's id, which no `UserDeleted` matches (revok
 
 | Door | Answer | Roles |
 |---|---|---|
-| `GET /peers?kind=&status=&owner=` | the peers, newest first; `owner=me` is the caller's `sub`. Each peer's `configCurrent` is false while the edge routes networks its last served config did not carry: it must import again | read |
+| `GET /peers?kind=&management=&status=&owner=` | the peers, newest first; `owner=me` is the caller's `sub`. Each peer's `configCurrent` is false while the edge routes networks its last served config did not carry: it must import again | read |
 | `GET /peers/{id}` | one peer | read |
-| `POST /peers` `{name, publicKey}` | 201, a DEVICE peer owned by the caller; 400 bad name/key; 409 duplicate key, name, or full pool | write |
+| `POST /peers` `{name, publicKey, management?}` | 201, a DEVICE peer owned by the caller, `management` `CLI` or `MANUAL` (the default); 400 bad name/key/management; 409 duplicate key, name, or full pool | write |
+| `POST /peers/{id}/claim` | 200, the caller's device now `CLI`; idempotent; 403 another person's device; 409 a node or a revoked peer | write |
 | `POST /peers/{id}/revoke` | 200, the peer REVOKED (reason REVOKED); idempotent | write |
 | `GET /peers/{id}/config` | `text/plain`, the `wg-quick` config; 409 until an edge announced itself | read |
 | `GET /peers/{id}/app-config` | `text/plain`, the WireGuard apps' config (Android, iOS, macOS, Windows); 409 until an edge announced itself | read |

@@ -96,6 +96,23 @@
       "dependsOn": [],
       "operations": [
         {
+          "operationId": "claimPeer",
+          "method": "POST",
+          "path": "/network-access/api/peers/{peerId}/claim",
+          "status": 200,
+          "file": "a-device-peer-behind-an-announced-private-edge/claimPeer.json",
+          "frozen": {
+            "ids": [
+              "$.id"
+            ],
+            "instants": [
+              "$.createdAt"
+            ],
+            "strings": [],
+            "listFilteredTo": null
+          }
+        },
+        {
           "operationId": "getEdgePeers",
           "method": "GET",
           "path": "/network-access/api/private-edges/qits-gateway/peers",

@@ -35,6 +35,11 @@ public class NaPeer extends PanacheEntityBase {
   @Column(nullable = false, columnDefinition = "text")
   public PeerKind kind;
 
+  /** Who keeps the peer's config current (qits-3503): PLATFORM for a NODE, CLI or MANUAL else. */
+  @Enumerated(EnumType.STRING)
+  @Column(nullable = false, columnDefinition = "text")
+  public PeerManagement management;
+
   @Column(nullable = false, columnDefinition = "text")
   public String name;
 
