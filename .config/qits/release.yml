@@ -41,6 +41,8 @@ contracts:
   # The entity diagram `qits database diagram` writes, checked by the build-and-test step.
   database: docs/database/
   pacts:
+    # qits-3258: qits-certificates-client's fetch (contracts/consumer/CertificatesPactTest).
+    qits-certificates-service: { packages: [maven] }
     qits-events-service: { packages: [maven] }
     qits-idp-service: { packages: [maven] }
     qits-system-service: { packages: [maven] }
