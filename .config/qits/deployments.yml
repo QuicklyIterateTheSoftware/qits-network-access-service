@@ -27,10 +27,11 @@ routes: /network-access
 #     `GET /network-access/api/nodes/qits-node-tunnel`, over the node tunnel, 100.96.0.1 first in
 #     its resolver;
 #   - the qits CLI (`qits network-access up/down/status`): on a workstation through the network-access
-#     companion (qits-platform-access-monorepo, qits-2740), in a container through the VIP.
-# Nothing on qits-net calls it, so no caller needs `exposure: both` (qits-2819). qits-edge-private
-# makes no call: it consumes `PeerRegistered` / `PeerRevoked` off qits-events, and network-access
-# reads its `PrivateEdgeAnnounced` there. What this service dials itself (idp, qits-events,
+#     companion (qits-platform-access-monorepo, qits-2740), in a container through the VIP;
+#   - qits-gateway, which holds wg0: it reads the peer list by long poll
+#     (`GET /network-access/api/private-edges/{application}/peers`).
+# Nothing on qits-net calls it, so no caller needs `exposure: both` (qits-2819). Only the landing
+# app's event pages read `PeerRegistered` / `PeerRevoked`. What this service dials itself (idp, qits-events,
 # observability, and qits-system's registration check at https://system.qits.<domain>) works from
 # qits-private: through the VIP for the private ones, which fixes the node join's 503 since
 # qits-system went private (qits-2742), and through docker_gwbridge for those still public. qits-dns
@@ -43,15 +44,15 @@ routes: /network-access
 #
 # Both databases, qits_network_access and qits_network_access_eventstream, move to the private
 # Postgres, qits-oci-postgresql-private, with their data, verified, at the first deploy that carries
-# this line (qits-2175); the service is down for the copy. wg0 on the private edge keeps its peers,
+# this line (qits-2175); the service is down for the copy. wg0 (now on qits-gateway) keeps its peers,
 # so joined devices and nodes stay up.
 #
 # Revert: delete this line; the service and both databases move back to the public server.
 exposure: private
 
 # THE MANAGEMENT PAGE LIVES HERE, at `/` of this host, not in qits-landing-app. The landing shell
-# links to it by an external link (https://network-access.<door host>/); the landing app does not
-# read /main-navigation, so no `navigation-entries:` are declared here.
+# links to it by an external link (https://network-access.<door host>/); no `navigation-entries:`
+# are declared here.
 
 # The probe the deploy gates on: readiness, which is red while either database is unreachable.
 health_path: /network-access/q/health/ready
@@ -81,7 +82,6 @@ resources: postgresql:db:qits_network_access, postgresql:eventstream:qits_networ
 tls: wildcard
 # DIRECT (qits-3289): callers reach this service directly, at its own address on the private
 # network, through the WireGuard gateway or from the overlay. The edges no longer serve the name.
-# Back to the edge: remove this line and release.
 ingress: direct
 # certificate_reload: memory (qits-3258): the service starts from the deployer's files, then
 # qits-certificates-client fetches each new certificate from qits-certificates and serves it from the
