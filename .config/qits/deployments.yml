@@ -13,8 +13,8 @@ application: qits-network-access
 host: network-access
 routes: /network-access
 
-# PRIVATE (qits-2740, umbrella qits-2737): served by qits-edge-private and qits-edge-overlay only,
-# reached through the WireGuard tunnel or the qits-private overlay. A service sits on exactly one
+# PRIVATE (qits-2740, umbrella qits-2737): on qits-private only, reached directly at its own address
+# through the WireGuard gateway or the qits-private overlay. A service sits on exactly one
 # network (qits-2174). This one was kept public on purpose, so that a person whose tunnel broke could
 # still reach the place that repairs it. The owner reversed that on 2026-11-28: while it stayed
 # public the landing app and the desk mixed public and private hosts (Firefox, qits-2736), and a
@@ -33,9 +33,9 @@ routes: /network-access
 # reads its `PrivateEdgeAnnounced` there. What this service dials itself (idp, qits-events,
 # observability, and qits-system's registration check at https://system.qits.<domain>) works from
 # qits-private: through the VIP for the private ones, which fixes the node join's 503 since
-# qits-system went private (qits-2742), and through docker_gwbridge for those still public. The
-# public edge answers `network-access` as withdrawn (421), and HostRecords rewrites
-# network-access.qits.<domain> to the tunnel address; never write that record by hand.
+# qits-system went private (qits-2742), and through docker_gwbridge for those still public. qits-dns
+# answers network-access.qits.<domain> with this service's own address (`ingress: direct`); never
+# write that record by hand.
 #
 # A NEW DEVICE OR NODE WITHOUT A TUNNEL can no longer enroll from the public internet. Until
 # onboarding (qits-2749) exists it joins by hand over SSH to the server: README "Joining by hand",
@@ -76,9 +76,8 @@ resources: postgresql:db:qits_network_access, postgresql:eventstream:qits_networ
 
 # Direct ingress, release A (qits-3260): the deployer hands the service the platform certificate
 # (QITS_TLS_CERT_FILE, QITS_TLS_KEY_FILE, QITS_SERVED_HOSTS), and qits-ingress-core turns on TLS on
-# 443 and the gate on 8080 and 443. The edge still owns the name and proxies to 8080 with a bearer,
-# which the gate accepts. The cutover is a later release with `ingress: direct`. Revert: delete these
-# two lines, or set QITS_INGRESS_TLS_ENABLED=false with `qits deployments settings set`.
+# 443 and the gate on 8080 and 443. Callers reach 443 directly (`ingress: direct`, below). Revert:
+# delete these two lines, or set QITS_INGRESS_TLS_ENABLED=false with `qits deployments settings set`.
 tls: wildcard
 # DIRECT (qits-3289): callers reach this service directly, at its own address on the private
 # network, through the WireGuard gateway or from the overlay. The edges no longer serve the name.
