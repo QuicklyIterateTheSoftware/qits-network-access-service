@@ -42,12 +42,17 @@ For a device or a node with no tunnel yet, until qits-2749 replaces this path:
 2. On the joining machine, forward that port: `ssh -N -L 18080:127.0.0.1:18080 <server>`.
 
 3. A **workstation** runs `qits network-access up --network-access-url http://127.0.0.1:18080`
-   (or sets `QITS_NETWORK_ACCESS_URL`); the CLI takes an `http` URL as given.
+   (or sets `QITS_NETWORK_ACCESS_URL`); the CLI takes an `http` URL as given. The CLI must already
+   be signed in: qits-idp is private too, so `qits login` cannot reach it from a machine with no
+   tunnel. A device with no tunnel and no sign-in is registered from a device that is connected,
+   on the page (below; the key is made in the browser). Its config is downloaded there, or printed
+   with `qits network-access config --peer <id>`, and copied over.
 
    A **node** follows qits-system-service's README
    ["Installing a target without a tunnel"](https://github.com/QuicklyIterateTheSoftware/qits-system-service#installing-a-target-without-a-tunnel):
-   its install line also needs `install.sh` from qits-system, so it forwards the overlay edge
-   (`target-join`), which serves both names with the real certificate, instead of `na-join`.
+   its install line also needs `install.sh` from qits-system, so it forwards both services' own
+   TLS ports there (`target-join-system`, `target-join-na`), each with the real certificate,
+   instead of `na-join`.
 
    If only the join failed (the install line warns and installs the runner without the tunnel),
    run the helper's join yourself through `na-join`, since the rendered install line carries the
