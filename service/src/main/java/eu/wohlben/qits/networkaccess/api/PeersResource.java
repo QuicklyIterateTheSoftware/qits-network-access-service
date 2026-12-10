@@ -48,8 +48,8 @@ import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 })
 public class PeersResource {
 
-  /** The 409 a config or tunnel answers before any private edge announced itself. */
-  static final String NO_EDGE = "no private edge has announced itself";
+  /** The 409 a config or tunnel answers before any edge reported itself. */
+  static final String NO_EDGE = "no edge has reported itself";
 
   @Inject PeerRegistry registry;
 
@@ -150,7 +150,7 @@ public class PeersResource {
       summary = "The peer's wg-quick config, with a literal <PRIVATE_KEY> placeholder")
   @APIResponse(responseCode = "200", description = "The config")
   @APIResponse(responseCode = "404", description = "No such peer")
-  @APIResponse(responseCode = "409", description = "No private edge has announced itself")
+  @APIResponse(responseCode = "409", description = "No edge has reported itself")
   public String config(@PathParam("peerId") UUID peerId) {
     NaPeer peer = registry.get(peerId);
     NaPrivateEdge edge = edge();
@@ -168,7 +168,7 @@ public class PeersResource {
           "The peer's config for the WireGuard apps, with a literal <PRIVATE_KEY> placeholder")
   @APIResponse(responseCode = "200", description = "The config")
   @APIResponse(responseCode = "404", description = "No such peer")
-  @APIResponse(responseCode = "409", description = "No private edge has announced itself")
+  @APIResponse(responseCode = "409", description = "No edge has reported itself")
   public String appConfig(@PathParam("peerId") UUID peerId) {
     NaPeer peer = registry.get(peerId);
     NaPrivateEdge edge = edge();
@@ -184,7 +184,7 @@ public class PeersResource {
       summary = "The peer's tunnel parameters, the companion's input")
   @APIResponse(responseCode = "200", description = "The tunnel parameters")
   @APIResponse(responseCode = "404", description = "No such peer")
-  @APIResponse(responseCode = "409", description = "No private edge has announced itself")
+  @APIResponse(responseCode = "409", description = "No edge has reported itself")
   public TunnelDto tunnel(@PathParam("peerId") UUID peerId) {
     NaPeer peer = registry.get(peerId);
     NaPrivateEdge edge = edge();

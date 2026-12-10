@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import eu.wohlben.qits.networkaccess.events.PeerRegistered;
 import eu.wohlben.qits.networkaccess.events.PeerRevoked;
 import io.quarkus.runtime.annotations.RegisterForReflection;
-import eu.wohlben.qits.networkaccess.bus.PrivateEdgeAnnouncedListener;
 import eu.wohlben.qits.networkaccess.bus.TargetDeletedListener;
 import eu.wohlben.qits.networkaccess.bus.UserDeletedListener;
 import eu.wohlben.qits.networkaccess.system.SystemTargets;
@@ -38,7 +37,6 @@ class ApiWireReflectionTest {
     assertTrue(registered.contains(PeerRevoked.class));
     for (Class<?> owner :
         List.of(
-            PrivateEdgeAnnouncedListener.class,
             UserDeletedListener.class,
             TargetDeletedListener.class,
             SystemTargets.class)) {

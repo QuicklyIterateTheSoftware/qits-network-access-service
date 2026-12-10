@@ -232,7 +232,7 @@ class NodeJoinTest {
     fixtures.clear();
     join(TARGET, "host-1", Fixtures.key(5))
         .statusCode(409)
-        .body("message", equalTo("no private edge has announced itself"));
+        .body("message", equalTo("no edge has reported itself"));
     assertNull(QuarkusTransaction.requiringNew().call(() -> NaNode.findById(TARGET)));
     assertEquals(0, events.size());
   }

@@ -7,27 +7,16 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
-import java.util.UUID;
 import org.jboss.logging.Logger;
 
 /**
- * What each private edge last said about itself: one {@code na_private_edge} row per edge
- * application, written by one of two paths.
+ * What each edge last reported about itself ({@code PUT /private-edges/{application}}): one {@code
+ * na_private_edge} row per application. Today only the WireGuard gateway reports (qits-3259). The
+ * time is this server's clock, never the caller's; the caller's {@code reportedAt} is only logged.
+ * A report is refused when {@link EdgeFields} does not accept a value.
  *
- * <ul>
- *   <li>{@link #announce}: a {@code PrivateEdgeAnnounced} frame of {@code qits-edge-private}. The
- *       row is replaced only by a strictly newer frame by {@code occurredAt}, so a replay from the
- *       epoch, or an old frame arriving late, never rolls the endpoint back. A time ahead of this
- *       server's clock is taken as now, so a frame from the future cannot shut out later ones.
- *   <li>{@link #report}: {@code PUT /private-edges/{application}} (the gateway, qits-3259). Its time
- *       is this server's clock, never the caller's; the caller's {@code reportedAt} is only logged.
- * </ul>
- *
- * <p>{@link #remove} deletes a row ({@code DELETE /private-edges/{application}}): the rollback of the
- * gateway cutover removes the gateway's row, so configs render against the private edge again.
- *
- * <p>Each path writes every column, so a row never keeps a field the other path set: an
- * announcement clears {@code routed_cidrs}. Both refuse a value {@link EdgeFields} does not accept.
+ * <p>{@link #remove} deletes a row ({@code DELETE /private-edges/{application}}). The private edge
+ * that once announced itself by event is retired (qits-3261): V5 deleted its rows.
  */
 @ApplicationScoped
 public class PrivateEdges {
@@ -35,34 +24,6 @@ public class PrivateEdges {
   private static final Logger LOG = Logger.getLogger(PrivateEdges.class);
 
   Clock clock = Clock.systemUTC();
-
-  /** One announcement, as the consumer decoded it; every field is required. */
-  public record Announcement(
-      String application,
-      String publicKey,
-      String publicAddress,
-      int listenPort,
-      String tunnelAddress,
-      String tunnelCidr,
-      String dnsAddress,
-      int mtu,
-      String domain,
-      Instant announcedAt,
-      UUID eventId) {
-
-    /** Every problem with the announcement's values; empty when it may be stored. */
-    public List<String> problems() {
-      List<String> problems =
-          new java.util.ArrayList<>(
-              EdgeFields.problems(
-                  publicKey, publicAddress, listenPort, tunnelAddress, tunnelCidr, dnsAddress, mtu,
-                  domain));
-      if (!PeerValidation.isName(application)) {
-        problems.add("the application is not a DNS label");
-      }
-      return problems;
-    }
-  }
 
   /**
    * One report ({@code PUT /private-edges/{application}}), as the API read it. {@code routedCidrs}
@@ -130,55 +91,8 @@ public class PrivateEdges {
   }
 
   /**
-   * Stores {@code announcement} unless the row already holds one at least as new, or a value of it
-   * is unusable (logged; the frame is settled unhandled). Its time is capped at now.
-   *
-   * @return whether the row was written
-   */
-  @Transactional
-  public boolean announce(Announcement announcement) {
-    List<String> problems = announcement.problems();
-    if (!problems.isEmpty()) {
-      LOG.warnf(
-          "the announcement of %s (event %s) is unusable and not stored: %s",
-          announcement.application(), announcement.eventId(), String.join("; ", problems));
-      return false;
-    }
-    Instant now = now();
-    Instant at =
-        announcement.announcedAt().isAfter(now)
-            ? now
-            : announcement.announcedAt().truncatedTo(ChronoUnit.MICROS);
-    NaPrivateEdge stored = NaPrivateEdge.findById(announcement.application());
-    if (stored != null && !at.isAfter(stored.announcedAt)) {
-      return false;
-    }
-    NaPrivateEdge edge = row(announcement.application());
-    edge.publicKey = announcement.publicKey();
-    edge.publicAddress = announcement.publicAddress();
-    edge.listenPort = announcement.listenPort();
-    edge.tunnelAddress = announcement.tunnelAddress();
-    edge.tunnelCidr = announcement.tunnelCidr();
-    edge.dnsAddress = announcement.dnsAddress();
-    edge.mtu = announcement.mtu();
-    edge.domain = announcement.domain();
-    // An announcement names no routed networks: none survive from a report.
-    edge.routedCidrs = null;
-    edge.announcedAt = at;
-    edge.eventId = announcement.eventId();
-    save(edge);
-    LOG.infof(
-        "the private edge %s announced %s:%d (event %s)",
-        edge.application,
-        edge.publicAddress,
-        edge.listenPort,
-        edge.eventId);
-    return true;
-  }
-
-  /**
    * Deletes {@code application}'s row. Configs and tunnel answers then render against the next row
-   * {@link PeerRegistry#privateEdge} picks; an edge that announces again writes a new row.
+   * {@link PeerRegistry#privateEdge} picks; an edge that reports again writes a new row.
    *
    * @return whether a row was deleted
    * @throws NetworkAccessException 400 when the application is not a DNS label

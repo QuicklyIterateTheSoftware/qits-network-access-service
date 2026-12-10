@@ -26,7 +26,10 @@ import java.util.UUID;
 @ApplicationScoped
 public class Fixtures {
 
-  /** The private edge every state announces, with the values of qits-1976. */
+  /**
+   * An edge other than the gateway, with the values of qits-1976: the row the states arrange when
+   * the gateway has not reported. Since qits-3261 such a row can only come from a report.
+   */
   public static final String EDGE_APPLICATION = "qits-edge-private";
 
   public static final String EDGE_PUBLIC_KEY = key(1);
@@ -47,7 +50,7 @@ public class Fixtures {
     NaPrivateEdge.deleteAll();
   }
 
-  /** The private edge's announcement, as section 4's consumer will store it. */
+  /** That edge's row, as {@code PUT /private-edges/qits-edge-private} would store it. */
   @Transactional
   public NaPrivateEdge edge() {
     NaPrivateEdge edge = new NaPrivateEdge();
@@ -61,7 +64,6 @@ public class Fixtures {
     edge.mtu = 1380;
     edge.domain = "wohlben.eu";
     edge.announcedAt = Instant.parse("2026-11-10T08:00:00Z");
-    edge.eventId = UUID.fromString("5d1c2a8e-3b7f-4c1d-9e2a-6f0b8c4d2e11");
     edge.persist();
     return edge;
   }

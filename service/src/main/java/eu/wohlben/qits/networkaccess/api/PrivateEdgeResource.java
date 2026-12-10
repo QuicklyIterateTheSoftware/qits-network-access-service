@@ -12,7 +12,7 @@ import jakarta.ws.rs.core.MediaType;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 
-/** The private edge as it last announced itself, or 404 until one has. */
+/** The edge configs are rendered against, as it last reported itself, or 404 until one has. */
 @Path("/private-edge")
 @Produces(MediaType.APPLICATION_JSON)
 @RolesAllowed({
@@ -28,9 +28,9 @@ public class PrivateEdgeResource {
   @Inject PeerRegistry registry;
 
   @GET
-  @Operation(operationId = "getPrivateEdge", summary = "The announced private edge")
+  @Operation(operationId = "getPrivateEdge", summary = "The edge configs are rendered against")
   @APIResponse(responseCode = "200", description = "The edge")
-  @APIResponse(responseCode = "404", description = "No private edge has announced itself")
+  @APIResponse(responseCode = "404", description = "No edge has reported itself")
   public PrivateEdgeDto get() {
     return registry
         .privateEdge()

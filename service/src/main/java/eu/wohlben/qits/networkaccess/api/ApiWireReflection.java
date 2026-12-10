@@ -4,7 +4,6 @@ import eu.wohlben.qits.eventstream.control.EventEnvelope;
 import eu.wohlben.qits.eventstream.control.EventFrame;
 import eu.wohlben.qits.networkaccess.events.PeerRegistered;
 import eu.wohlben.qits.networkaccess.events.PeerRevoked;
-import eu.wohlben.qits.networkaccess.bus.PrivateEdgeAnnouncedListener;
 import eu.wohlben.qits.networkaccess.bus.TargetDeletedListener;
 import eu.wohlben.qits.networkaccess.bus.UserDeletedListener;
 import eu.wohlben.qits.networkaccess.system.SystemTargets;
@@ -38,11 +37,10 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
       PeerRevoked.class,
       // qits-eventstream serializes with its own ObjectMapper, so nothing registers its PUT body or
       // the frames it reads for us: without these the native image publishes nothing, silently
-      // (qits-1977, measured on the private edge, which lacked them).
+      // (qits-1977, measured on a service that lacked them).
       EventEnvelope.class,
       EventFrame.class,
       // The consumers' private wire DTOs (bus/), which CanonicalJson binds by reflection.
-      PrivateEdgeAnnouncedListener.PrivateEdgeAnnouncedPayload.class,
       UserDeletedListener.UserDeletedPayload.class,
       TargetDeletedListener.TargetDeletedPayload.class,
       // The qits-system REST client's body and answer.

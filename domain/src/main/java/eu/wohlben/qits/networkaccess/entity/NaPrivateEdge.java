@@ -10,14 +10,13 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * What a private edge announced about itself ({@code PrivateEdgeAnnounced}) or reported through
- * {@code PUT /private-edges/{application}} (the gateway, qits-3259): its public key and endpoint,
- * the tunnel network, its DNS address and the networks it routes. One row per edge application,
- * replaced only by a newer announcement or report. Every rendered config and tunnel answer reads it.
+ * What an edge reported through {@code PUT /private-edges/{application}} (the gateway, qits-3259):
+ * its public key and endpoint, the tunnel network, its DNS address and the networks it routes. One
+ * row per edge application, replaced by each report. Every rendered config and tunnel answer reads
+ * it.
  *
- * <p><b>Uncaused</b>, although an event writes it: the announcement's own {@code event_id} is a
- * column of the row, which is the causation record in full. A report has no event, so its row has
- * no {@code event_id}.
+ * <p><b>Uncaused</b>: a report has no event. {@code event_id} was the event of the retired private
+ * edge's announcement; nothing writes it since qits-3261, and V5 deleted the rows that had one.
  */
 @Entity
 @Table(name = "na_private_edge")
@@ -62,7 +61,7 @@ public class NaPrivateEdge extends PanacheEntityBase {
   @Column(name = "announced_at", nullable = false)
   public Instant announcedAt;
 
-  /** The announcing event; null for a report. */
+  /** The event of a retired announcement; always null since qits-3261. */
   @Column(name = "event_id")
   public UUID eventId;
 }

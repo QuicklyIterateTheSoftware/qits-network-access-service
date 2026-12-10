@@ -37,7 +37,7 @@ import org.jboss.logging.Logger;
 
 /**
  * The private edges as machines (the WireGuard gateway, qits-3259, which takes no qits library): an
- * edge reports itself here instead of announcing on qits-events, and long-polls the peers it must
+ * edge reports itself here, and long-polls the peers it must
  * hold instead of consuming {@code PeerRegistered} and {@code PeerRevoked}. {@code qits:system}
  * only: a report changes every config this service renders.
  *
@@ -48,7 +48,7 @@ import org.jboss.logging.Logger;
  * exchanged token ({@code act} claim), is 403.
  *
  * <p><b>The delete</b> removes an edge's row: the rollback of the gateway cutover deletes the
- * {@code qits-gateway} row, so configs render with the private edge's key again. {@code qits:admin}
+ * {@code qits-gateway} row, so configs render against the next row, if any. {@code qits:admin}
  * and {@code qits:system}.
  */
 @Path("/private-edges")

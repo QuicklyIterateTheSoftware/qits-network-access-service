@@ -7,8 +7,7 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 /**
- * The checks on what an edge says about itself, for every path that stores it (a report, a {@code
- * PrivateEdgeAnnounced} frame) and again before a config is rendered. Each value ends up in a
+ * The checks on what an edge says about itself, when a report stores it and again before a config is rendered. Each value ends up in a
  * WireGuard config, some in a wg-quick {@code PostUp} shell line, so a value is refused unless it
  * has exactly the expected form. No value may hold whitespace, a control character, {@code ;},
  * {@code #}, {@code =} or a line break; the public key is the one exception for {@code =}, and it

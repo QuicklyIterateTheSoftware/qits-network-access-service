@@ -3,14 +3,12 @@ package eu.wohlben.qits.networkaccess.bus;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import eu.wohlben.qits.eventstream.QitsEvent;
 import eu.wohlben.qits.eventstream.control.EventFrame;
 import eu.wohlben.qits.networkaccess.entity.NaNode;
 import eu.wohlben.qits.networkaccess.entity.NaPeer;
-import eu.wohlben.qits.networkaccess.entity.NaPrivateEdge;
 import eu.wohlben.qits.networkaccess.events.PeerRevoked;
 import eu.wohlben.qits.networkaccess.support.Fixtures;
 import io.quarkus.narayana.jta.QuarkusTransaction;
@@ -24,7 +22,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * The three durable consumers against the real store, fed frames shaped as the library delivers
+ * The two durable consumers against the real store, fed frames shaped as the library delivers
  * them: the payload without {@code eventId} and {@code occurredAt} (both on the frame), without any
  * {@code name} field and without nulls. Each is idempotent under replay, selects only this
  * environment's frames, and settles a poison frame rather than throwing.
@@ -40,8 +38,6 @@ class ConsumersTest {
 
   @Inject Fixtures fixtures;
 
-  @Inject PrivateEdgeAnnouncedListener edges;
-
   @Inject UserDeletedListener users;
 
   @Inject TargetDeletedListener targets;
@@ -54,76 +50,17 @@ class ConsumersTest {
     events = Fixtures.recordEvents();
   }
 
-  // --- PrivateEdgeAnnounced ---------------------------------------------------------------------
-
-  private static JsonObject announcement(String address) {
-    return new JsonObject()
-        .put("application", "qits-edge-private")
-        .put("publicKey", Fixtures.EDGE_PUBLIC_KEY)
-        .put("publicAddress", address)
-        .put("listenPort", 47812)
-        .put("tunnelAddress", "100.96.0.1")
-        .put("tunnelCidr", "100.96.0.0/24")
-        .put("dnsAddress", "100.96.0.1")
-        .put("mtu", 1380)
-        .put("domain", "wohlben.eu");
-  }
-
-  private static NaPrivateEdge storedEdge() {
-    return QuarkusTransaction.requiringNew().call(() -> NaPrivateEdge.findById("qits-edge-private"));
-  }
-
-  @Test
-  void anAnnouncementIsStoredWithTheFramesIdAndTime() {
-    EventFrame frame =
-        frame("PrivateEdgeAnnounced", Instant.parse("2026-11-10T08:00:00.123456789Z"), announcement("46.224.171.33"));
-    assertTrue(edges.selects(frame));
-    edges.onFrame(frame);
-    NaPrivateEdge edge = storedEdge();
-    assertNotNull(edge);
-    assertEquals("46.224.171.33", edge.publicAddress);
-    assertEquals(47812, edge.listenPort);
-    assertEquals(1380, edge.mtu);
-    assertEquals("wohlben.eu", edge.domain);
-    assertEquals(UUID.fromString(frame.id()), edge.eventId);
-    assertEquals(Instant.parse("2026-11-10T08:00:00.123456Z"), edge.announcedAt);
-    // The replay of the very same frame changes nothing.
-    edges.onFrame(frame);
-    assertEquals(UUID.fromString(frame.id()), storedEdge().eventId);
-  }
-
-  @Test
-  void onlyANewerAnnouncementReplacesTheStoredOne() {
-    edges.onFrame(frame("PrivateEdgeAnnounced", Instant.parse("2026-11-10T09:00:00Z"), announcement("10.0.0.2")));
-    edges.onFrame(frame("PrivateEdgeAnnounced", Instant.parse("2026-11-10T08:00:00Z"), announcement("10.0.0.1")));
-    assertEquals("10.0.0.2", storedEdge().publicAddress, "an older frame arriving late is ignored");
-    edges.onFrame(frame("PrivateEdgeAnnounced", Instant.parse("2026-11-10T10:00:00Z"), announcement("10.0.0.3")));
-    assertEquals("10.0.0.3", storedEdge().publicAddress);
-  }
-
-  @Test
-  void anIncompleteOrUnreadableAnnouncementIsSettledUnhandled() {
-    JsonObject missing = announcement("10.0.0.1");
-    missing.remove("listenPort");
-    edges.onFrame(frame("PrivateEdgeAnnounced", Instant.now(), missing));
-    edges.onFrame(
-        new EventFrame(
-            UUID.randomUUID().toString(), "PrivateEdgeAnnounced", Instant.now(), "not json", null, null, ENVIRONMENT));
-    assertNull(storedEdge());
-  }
-
   @Test
   void anotherEnvironmentsFramesAreNotSelected() {
     EventFrame foreign =
         new EventFrame(
             UUID.randomUUID().toString(),
-            "PrivateEdgeAnnounced",
+            "UserDeleted",
             Instant.now(),
-            announcement("10.0.0.1").encode(),
+            new JsonObject().put("userId", OWNER).encode(),
             null,
             null,
             "prod");
-    assertFalse(edges.selects(foreign));
     assertFalse(users.selects(foreign));
     assertFalse(targets.selects(foreign));
   }

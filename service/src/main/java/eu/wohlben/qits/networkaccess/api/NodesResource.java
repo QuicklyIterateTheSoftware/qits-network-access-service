@@ -137,7 +137,7 @@ public class NodesResource {
   @APIResponse(
       responseCode = "409",
       description =
-          "No private edge has announced itself, a key another active peer holds, or a full pool")
+          "No edge has reported itself, a key another active peer holds, or a full pool")
   @APIResponse(responseCode = "503", description = "qits-system could not be asked")
   public TunnelDto join(@PathParam("targetId") UUID targetId, JoinNodeRequest request) {
     if (request == null) {
@@ -184,7 +184,7 @@ public class NodesResource {
       responseCode = "403",
       description = "A registration token or a runner's bearer that is not this target's")
   @APIResponse(responseCode = "404", description = "No such node, or it has no active peer")
-  @APIResponse(responseCode = "409", description = "No private edge has announced itself")
+  @APIResponse(responseCode = "409", description = "No edge has reported itself")
   @APIResponse(responseCode = "503", description = "qits-system could not be asked")
   public TunnelDto tunnel(@PathParam("targetId") UUID targetId) {
     if (READ.stream().noneMatch(identity::hasRole)) {

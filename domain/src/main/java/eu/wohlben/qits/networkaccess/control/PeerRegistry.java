@@ -145,8 +145,8 @@ public class PeerRegistry {
 
   /**
    * The private edge configs and tunnel answers are rendered against: the {@value #GATEWAY} row
-   * when the gateway has reported, however old it is, else the most recent announcement. Empty
-   * until an edge has announced itself.
+   * when the gateway has reported, however old it is, else the most recent report of another edge.
+   * Empty until an edge has reported itself.
    */
   @Transactional
   public Optional<NaPrivateEdge> privateEdge() {

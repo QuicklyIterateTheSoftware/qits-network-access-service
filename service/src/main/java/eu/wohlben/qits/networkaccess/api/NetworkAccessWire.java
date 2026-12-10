@@ -130,7 +130,7 @@ public final class NetworkAccessWire {
   public record TunnelDto(UUID peerId, String tunnelIp, EdgeDto edge) {}
 
   /**
-   * {@code GET /private-edge}: the announcement or report as it was stored. {@code routedCidrs} is
+   * {@code GET /private-edge}: the report as it was stored. {@code routedCidrs} is
    * absent while the edge routes nothing beyond its address.
    */
   public record PrivateEdgeDto(
@@ -164,7 +164,7 @@ public final class NetworkAccessWire {
 
   /**
    * {@code PUT /private-edges/{application}}: what an edge reports about itself (the gateway,
-   * qits-3259) — the fields of {@code PrivateEdgeAnnounced}, the networks it routes beyond {@code
+   * qits-3259) — its key, endpoint and tunnel, the networks it routes beyond {@code
    * dnsAddress}, and when it reported (the call's time when absent).
    */
   public record PrivateEdgeReport(

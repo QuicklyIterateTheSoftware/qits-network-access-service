@@ -311,7 +311,7 @@ class PeersApiTest {
         .get(PEERS + "/" + id + "/config")
         .then()
         .statusCode(409)
-        .body("message", equalTo("no private edge has announced itself"));
+        .body("message", equalTo("no edge has reported itself"));
     given().get(PEERS + "/" + id + "/tunnel").then().statusCode(409);
 
     fixtures.edge();
@@ -364,7 +364,7 @@ class PeersApiTest {
         .get(PEERS + "/" + id + "/app-config")
         .then()
         .statusCode(409)
-        .body("message", equalTo("no private edge has announced itself"));
+        .body("message", equalTo("no edge has reported itself"));
 
     fixtures.edge();
     String config =

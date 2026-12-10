@@ -14,7 +14,6 @@ import eu.wohlben.qits.eventstream.persistence.ConsumedEvents;
 import eu.wohlben.qits.eventstream.persistence.OutboxRepository;
 import eu.wohlben.qits.networkaccess.entity.NaNode;
 import eu.wohlben.qits.networkaccess.entity.NaPeer;
-import eu.wohlben.qits.networkaccess.entity.NaPrivateEdge;
 import eu.wohlben.qits.networkaccess.support.Fixtures;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.agroal.DataSource;
@@ -30,7 +29,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * <b>The three consumers inside the library's claim transaction</b>, as production runs them: the
+ * <b>The two consumers inside the library's claim transaction</b>, as production runs them: the
  * qits-eventstream {@code DurableFunnel} claims the event in {@code consumed_event} — a write on the
  * {@code eventstream} datasource — and calls {@code onFrame} inside that same JTA transaction. This
  * suite's two datasources are two DISTINCT databases (testdb/EmbeddedPgConfigSource, as a
@@ -57,8 +56,6 @@ class ClaimTransactionTest {
 
   @Inject OutboxRepository outboxRows;
 
-  @Inject PrivateEdgeAnnouncedListener edges;
-
   @Inject UserDeletedListener users;
 
   @Inject TargetDeletedListener targets;
@@ -80,27 +77,6 @@ class ClaimTransactionTest {
   @Test
   void theTwoDatasourcesAreDistinctDatabases() throws Exception {
     assertNotEquals(database(networkaccess), database(eventstream));
-  }
-
-  @Test
-  void anAnnouncementCommitsWithItsClaim() throws Exception {
-    EventFrame frame =
-        frame(
-            "PrivateEdgeAnnounced",
-            new JsonObject()
-                .put("application", "qits-edge-private")
-                .put("publicKey", Fixtures.EDGE_PUBLIC_KEY)
-                .put("publicAddress", "46.224.171.33")
-                .put("listenPort", 47812)
-                .put("tunnelAddress", "100.96.0.1")
-                .put("tunnelCidr", "100.96.0.0/24")
-                .put("dnsAddress", "100.96.0.1")
-                .put("mtu", 1380)
-                .put("domain", "wohlben.eu"));
-    funnel(edges, frame);
-    assertNotNull(
-        QuarkusTransaction.requiringNew().call(() -> NaPrivateEdge.findById("qits-edge-private")));
-    assertTrue(claimed(edges, frame));
   }
 
   @Test

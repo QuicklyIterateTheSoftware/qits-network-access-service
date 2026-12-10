@@ -349,8 +349,8 @@ paths:
         "403":
           description: A registration token that is not this target's
         "409":
-          description: "No private edge has announced itself, a key another active\
-            \ peer holds, or a full pool"
+          description: "No edge has reported itself, a key another active peer holds,\
+            \ or a full pool"
         "503":
           description: qits-system could not be asked
         "401":
@@ -389,7 +389,7 @@ paths:
         "404":
           description: "No such node, or it has no active peer"
         "409":
-          description: No private edge has announced itself
+          description: No edge has reported itself
         "503":
           description: qits-system could not be asked
         "401":
@@ -536,7 +536,7 @@ paths:
         "404":
           description: No such peer
         "409":
-          description: No private edge has announced itself
+          description: No edge has reported itself
         "401":
           description: Not Authorized
         "403":
@@ -605,7 +605,7 @@ paths:
         "404":
           description: No such peer
         "409":
-          description: No private edge has announced itself
+          description: No edge has reported itself
         "401":
           description: Not Authorized
         "403":
@@ -672,7 +672,7 @@ paths:
         "404":
           description: No such peer
         "409":
-          description: No private edge has announced itself
+          description: No edge has reported itself
         "401":
           description: Not Authorized
         "403":
@@ -689,7 +689,7 @@ paths:
         - qits:system
   /network-access/api/private-edge:
     get:
-      summary: The announced private edge
+      summary: The edge configs are rendered against
       operationId: getPrivateEdge
       responses:
         "200":
@@ -699,7 +699,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/PrivateEdgeDto"
         "404":
-          description: No private edge has announced itself
+          description: No edge has reported itself
         "401":
           description: Not Authorized
         "403":
