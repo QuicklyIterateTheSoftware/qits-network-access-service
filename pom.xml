@@ -51,7 +51,7 @@
              moves with qits-maintenance's bump when the consumer releases a changed pact. -->
         <qits.landing-app-pacts-qits-network-access-service.version>2026.1208.225953</qits.landing-app-pacts-qits-network-access-service.version>
         <qits.platform-access-monorepo-pacts-qits-network-access-service.version>2026.1209.3003</qits.platform-access-monorepo-pacts-qits-network-access-service.version>
-        <qits.gateway-service-pacts-qits-network-access-service.version>2026.1207.61956</qits.gateway-service-pacts-qits-network-access-service.version>
+        <qits.gateway-service-pacts-qits-network-access-service.version>2026.1210.102245</qits.gateway-service-pacts-qits-network-access-service.version>
         <!-- The datasource resilience pair (PatientPgDriver/DbRetry, and the rule that checks the
              block). They move together: the rule names the driver as a string. -->
         <qits.db-core.version>2026.1107.191249</qits.db-core.version>
