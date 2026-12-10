@@ -85,11 +85,11 @@ the API only, and nothing at `/`. `PackagedSurfaceIT` proves an unknown path is 
 | Tunnel CIDR | `100.96.0.0/24` (`qits.network-access.tunnel.cidr`) |
 | The gateway, also the tunnel DNS server | `100.96.0.1` |
 | Peer addresses | `100.96.0.10`–`100.96.0.254` (`qits.network-access.tunnel.first-host=10`); `.2`–`.9` reserved |
-| Peer side | `AllowedIPs = 100.96.0.1/32`, then the edge's `routedCidrs` once the gateway reports them (`100.96.0.1/32, 10.231.0.0/20`), no `PersistentKeepalive` (the companion and the node helper keep their own 25 s keepalive instead; see below) |
+| Peer side | `AllowedIPs = 100.96.0.1/32`, then the gateway's `routedCidrs` once it reports them (`100.96.0.1/32, 10.231.0.0/20`), no `PersistentKeepalive` (the companion and the node helper keep their own 25 s keepalive instead; see below) |
 | Split DNS | the zone `${QITS_DOMAIN}`, as `~wohlben.eu` |
 
-The endpoint, port, MTU and the edge's key are whatever the gateway **reported** (stored in
-`na_private_edge`); nothing about the edge is configured here.
+The endpoint, port, MTU and the gateway's key are whatever the gateway **reported** (stored in
+`na_private_edge`); nothing about the gateway is configured here.
 
 **Allocation** (`PeerAddresses`): the lowest address of the pool no ACTIVE peer holds, read inside
 the insert's transaction. Two registrations racing for one address are settled by the partial unique
@@ -107,27 +107,27 @@ free again at once.
   REPLACED). Among ACTIVE rows a public key, a tunnel address and a node's peer are unique, and so
   is a device's name per owner.
 - `na_node` — a qits-system target that joined, keyed by the target's id.
-- `na_private_edge` — what each edge last reported through `PUT /private-edges/{application}`
+- `na_private_edge` — what each application last reported through `PUT /private-edges/{application}`
   (`routed_cidrs`, V2, qits-3259). `event_id` was the event of the retired private edge's
   `PrivateEdgeAnnounced`; V5 (qits-3261) deleted the rows that had one, and nothing writes it.
 - `na_peer.config_routed_cidrs` (V3) — the routed networks the peer's last served config, app
-  config, tunnel answer or join answer carried; `configCurrent` compares it with the edge's.
+  config, tunnel answer or join answer carried; `configCurrent` compares it with the reported row's.
 - `na_peer.management` (V4, qits-3503) — who keeps the peer's config current, set when it is made:
   `PLATFORM` for a NODE (its runner daemon), `CLI` for the companion of `qits network-access up`
   (the CLI brings it onto each new config), `MANUAL` for a config a person downloaded (a person
   downloads it again). V4 made every older DEVICE `MANUAL`: nothing stored told a companion from a
   phone. The CLI claims its own device (`POST /peers/{id}/claim`) on its next `up` or `status`.
 
-**Which edge.** Configs and tunnel answers use the `qits-gateway` row when the gateway has
-reported, however old it is; else the newest row by `announced_at` of another edge that reported
-for itself. Since the private edge is retired (qits-3261) only the gateway reports, so in practice
+**Which row.** Configs and tunnel answers use the `qits-gateway` row when the gateway has
+reported, however old it is; else the newest row by `announced_at` of another application that
+reported for itself. Since the private edge is retired (qits-3261) only the gateway reports, so in practice
 every config names the gateway. A report is validated: the
 addresses are IPv4 inside `tunnelCidr`, `domain` is a DNS name, `publicAddress` an IP literal or
 a host name, and each routed CIDR is an IPv4 network (/8 to /32) that overlaps neither the tunnel
 network nor another routed one. No value may hold whitespace, a control character, `;`, `#` or `=`
 (the key is strict base64 instead), because the values reach configs and a wg-quick `PostUp`
 line. `PeerConfig` checks the stored row again and answers 409 rather than render a bad value.
-Until an edge reports, a config, tunnel answer or join is 409.
+Until the gateway reports, a config, tunnel answer or join is 409.
 
 **Who may report.** Only the application's own service client: subject `<env>-<application>`
 with the groups `qits:system` and `clients/<subject>` (qits-auth-core's `WorkloadPrincipal`), and
@@ -145,20 +145,20 @@ for a desk or a service, that client's id, which no `UserDeleted` matches (revok
 
 | Door | Answer | Roles |
 |---|---|---|
-| `GET /peers?kind=&management=&status=&owner=` | the peers, newest first; `owner=me` is the caller's `sub`. Each peer's `configCurrent` is false while the edge routes networks its last served config did not carry: it must import again | read |
+| `GET /peers?kind=&management=&status=&owner=` | the peers, newest first; `owner=me` is the caller's `sub`. Each peer's `configCurrent` is false while the gateway routes networks its last served config did not carry: it must import again | read |
 | `GET /peers/{id}` | one peer | read |
 | `POST /peers` `{name, publicKey, management?}` | 201, a DEVICE peer owned by the caller, `management` `CLI` or `MANUAL` (the default); 400 bad name/key/management; 409 duplicate key, name, or full pool | write |
 | `POST /peers/{id}/claim` | 200, the caller's device now `CLI`; idempotent; 403 another person's device; 409 a node or a revoked peer | write |
 | `POST /peers/{id}/revoke` | 200, the peer REVOKED (reason REVOKED); idempotent | write |
-| `GET /peers/{id}/config` | `text/plain`, the `wg-quick` config; 409 until an edge announced itself | read |
-| `GET /peers/{id}/app-config` | `text/plain`, the WireGuard apps' config (Android, iOS, macOS, Windows); 409 until an edge announced itself | read |
-| `GET /peers/{id}/tunnel` | `{peerId, tunnelIp, edge: {publicKey, publicAddress, listenPort, dnsAddress, tunnelCidr, mtu, domain, routedCidrs?}}`, the companion's input; `routedCidrs` only when the edge routes networks | read |
+| `GET /peers/{id}/config` | `text/plain`, the `wg-quick` config; 409 until the gateway reported | read |
+| `GET /peers/{id}/app-config` | `text/plain`, the WireGuard apps' config (Android, iOS, macOS, Windows); 409 until the gateway reported | read |
+| `GET /peers/{id}/tunnel` | `{peerId, tunnelIp, edge: {publicKey, publicAddress, listenPort, dnsAddress, tunnelCidr, mtu, domain, routedCidrs?}}`, the companion's input; `routedCidrs` only when the gateway routes networks | read |
 | `GET /nodes`, `GET /nodes/{targetId}` | joined nodes with their ACTIVE peer | read |
-| `POST /nodes/{targetId}/join` `{name, publicKey}` | 200, the node's tunnel answer (as `/peers/{id}/tunnel`); 403 another target's token; 409 no edge yet, a key another peer holds, or a full pool; 503 qits-system unreachable | write, or `qits:target-runner-registration` (checked) |
-| `GET /nodes/{targetId}/tunnel` | the node's tunnel answer (as the join's), for its `tunnel.json` to follow the edge; 403 another target's token or runner; 404 no such node or no active peer; 409 no edge yet | read; `qits:target-runner-registration` (checked as the join); or `qits:target-runner` whose idp claims `context_kind=target-runner` and `context_id=<targetId>` name this target (403 otherwise, and for a token without `context_id`) |
+| `POST /nodes/{targetId}/join` `{name, publicKey}` | 200, the node's tunnel answer (as `/peers/{id}/tunnel`); 403 another target's token; 409 no gateway report yet, a key another peer holds, or a full pool; 503 qits-system unreachable | write, or `qits:target-runner-registration` (checked) |
+| `GET /nodes/{targetId}/tunnel` | the node's tunnel answer (as the join's), for its `tunnel.json` to follow the gateway; 403 another target's token or runner; 404 no such node or no active peer; 409 no gateway report yet | read; `qits:target-runner-registration` (checked as the join); or `qits:target-runner` whose idp claims `context_kind=target-runner` and `context_id=<targetId>` name this target (403 otherwise, and for a token without `context_id`) |
 | `GET /nodes/qits-node-tunnel` | `application/octet-stream`, the static helper a node's install line runs; `ETag` is its SHA-256, `X-Qits-Version` this service's version, a matching `If-None-Match` is 304 | read, `qits:target-runner-registration`, or `qits:target-runner` (the node's system runner keeps the helper current, qits-2385) |
 | `GET /companion` | `{image: "registry.qits.<domain>/qits/qits-network-access", version, entrypoint: "/work/companion/qits-access-companion", user: "65532:65532"}`, this service's own image and version | read |
-| `GET /private-edge` | the edge configs are rendered against (below), or 404; `routedCidrs` only when it routes networks | read |
+| `GET /private-edge` | the reported row configs are rendered against (below), or 404; `routedCidrs` only when it routes networks | read |
 | `PUT /private-edges/{application}` `{publicKey, publicAddress, listenPort, tunnelAddress, tunnelCidr, dnsAddress, mtu, domain, routedCidrs, reportedAt}` | 204, stored at this server's time (`reportedAt` is only logged); 400 a field missing or wrong; 403 a caller that is not the application's own service client | `qits:system`, as `<env>-<application>` |
 | `DELETE /private-edges/{application}` | 204, the row is deleted and configs render against the next row (the rollback of the gateway cutover deletes `qits-gateway`, so configs render against the next row, or answer 409 when there is none); 400 not a DNS label; 404 no such row | `qits:admin`, `qits:system` |
 | `GET /private-edges/{application}/peers?after=<revision>&wait=25s` | `{revision, peers: [{peerId, kind, name, publicKey, tunnelIp}]}`, the ACTIVE peers by id; with `after` equal to the current revision it waits up to `wait` (at most 30 s) for a change, and the same revision after the wait means none | `qits:system` |
@@ -174,7 +174,7 @@ very target admits it; qits-system's target name then names the node. The write 
 (an operator's repair) and names the node by the body. Then: the node row is upserted; an ACTIVE
 peer of the node under the same key is answered unchanged (a re-run of the install line); otherwise
 the old peer is revoked `REPLACED` and a new NODE peer registered, keeping the node's last address
-when it is free. Nothing is written before an edge reported itself (409).
+when it is free. Nothing is written before the gateway reported itself (409).
 
 Names are DNS labels (`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`); a public key is 44 characters of
 base64 decoding to 32 bytes.
@@ -229,8 +229,8 @@ the frame) and no field called `name`.
 
 ## The node helper (`access-client/`)
 
-A Go module (go 1.27, `golang.zx2c4.com/wireguard` at the commit of tag `0.0.20250522`, the edge's
-wireguard-go) built by `docker/Dockerfile`'s `access-client` stage into a static binary the service
+A Go module (go 1.27, `golang.zx2c4.com/wireguard` at the commit of tag `0.0.20250522`, the retired private
+edge's wireguard-go) built by `docker/Dockerfile`'s `access-client` stage into a static binary the service
 image carries at `/work/node-tunnel/qits-node-tunnel`:
 
 - `qits-node-tunnel join --url <base> --target <id> [--name <host>]`, as root, with the token in
@@ -240,17 +240,17 @@ image carries at `/work/node-tunnel/qits-node-tunnel`:
   `4` no systemd (the message names `/etc/wsl.conf` when the kernel is WSL's), `5` no usable
   `/dev/net/tun` (nothing is registered), `1` anything else.
 - `qits-node-tunnel up` (the unit's `ExecStart`): TUN `qits0`, wireguard-go in-process, the address
-  and the routes by netlink (the edge's DNS address as a /32, then each of the edge's
+  and the routes by netlink (the gateway's DNS address as a /32, then each of the gateway's
   `routedCidrs`, qits-3259), split DNS with `resolvectl` when systemd-resolved runs.
 
-`qits0`'s MTU is the edge's `mtu`, lowered to the link towards the edge minus 80 (wg-quick's rule,
+`qits0`'s MTU is the gateway's `mtu`, lowered to the link towards the gateway minus 80 (wg-quick's rule,
 an IPv6 outer header's worst case) when that is smaller, and never below 576: a node whose link is
 under `mtu + 80` (WSL's `eth0` at 1380) otherwise has every full-size packet refused by its own
 kernel (`sendmmsg: message too long`) and TLS stalls. `up` asks the kernel for the route to the
 endpoint (`ip route get`, by rtnetlink; a lower route MTU wins over the interface's), logs `qits0
 mtu 1300 (edge 1380, eth0 1380 - 80)`, and keeps watching link and route events: a link that
 changes later moves `qits0` with it, and wireguard-go follows. A failed measurement falls back to the
-edge's MTU with a warning. `tunnel.json` is never rewritten.
+gateway's MTU with a warning. `tunnel.json` is never rewritten.
 
 Shared code is in `access-client/internal/` (the key file, the tunnel JSON, the UAPI text and the
 handshake read), and the companion below builds beside it.
@@ -295,10 +295,10 @@ inside the container — means nothing outside it. The default matches the `-p` 
 
 `run` also takes `--link-mtu` (env `QITS_COMPANION_LINK_MTU`): the host link's MTU as the CLI
 measured it, since the container's own `eth0` is docker's bridge, not the link the encrypted UDP
-leaves the host by. The tunnel's MTU is the same rule as the node helper's — the edge's, lowered to
+leaves the host by. The tunnel's MTU is the same rule as the node helper's — the gateway's, lowered to
 the link's minus 80, at least 576 — logged as `mtu 1300 (edge 1380, host link 1380 - 80, as passed
 by the CLI)`; with no value, or one that is not an integer in 576..9000 (a warning, never a
-failure), the host link is unknown and the edge's MTU is used. The known limit: the container runs
+failure), the host link is unknown and the gateway's MTU is used. The known limit: the container runs
 `--restart unless-stopped`, so its value is the one measured at the last `qits network-access up`; a
 host link that shrinks later needs `up` again.
 
@@ -309,8 +309,8 @@ host link that shrinks later needs `up` again.
   (`internal/tunnel`) and writes `/state/tunnel.json`.
 - **`run`** brings up wireguard-go on gVisor's netstack (`golang.zx2c4.com/wireguard/tun/netstack`,
   the same wireguard-go commit as the node helper; gVisor at the version that commit requires):
-  `Address = tunnelIp`, the edge as the only peer at `publicAddress:listenPort`, `AllowedIPs =
-  dnsAddress/32` plus each of the edge's `routedCidrs`, the answer's MTU lowered for `--link-mtu`, keepalive 25. In front of it, on `0.0.0.0:47813` (docker
+  `Address = tunnelIp`, the gateway as the only peer at `publicAddress:listenPort`, `AllowedIPs =
+  dnsAddress/32` plus each of the gateway's `routedCidrs`, the answer's MTU lowered for `--link-mtu`, keepalive 25. In front of it, on `0.0.0.0:47813` (docker
   publishes it to `127.0.0.1` only):
 
 | Request | Answer |
@@ -330,7 +330,7 @@ answer, in-zone public answer, out of zone, IP literals, an unresolvable in-zone
 refusals, the healthz states, the `/proxy.pac` body (content type, `HEAD`'s empty body, a refused
 unusable zone, an absolute-form `GET` still 405), `--advertise`'s default/override/env fallback, `--link-mtu`'s parsing and the MTU it chooses,
 keygen persistence and `configure`'s validation, plus one end-to-end test with two in-process
-netstack devices over loopback UDP: a stand-in edge at `100.96.0.1` answering DNS and echoing on
+netstack devices over loopback UDP: a stand-in gateway at `100.96.0.1` answering DNS and echoing on
 `:443`, and the companion's own device, at the MTU a 1380 host link lowers it to.
 
 It is built in docker/Dockerfile's `access-client` stage with the node helper, and
@@ -345,8 +345,8 @@ are set); the edges are retired (qits-3261). How the two switches behave:
 
 | `deployments.yml` | What happens |
 | --- | --- |
-| no `tls` key | Plain HTTP on 8080 behind the edge, no gate. |
-| `tls: wildcard` alone | The deployer hands over the platform certificate. At run time the library turns on TLS on 443 (`certificate_reload: restart`), the gate on 8080 and 443, CORS, 421 for a TLS request to another name, and a 5 s shutdown delay. The edge still owns the name and proxies to 8080 with a bearer, which the gate accepts. |
+| no `tls` key | Plain HTTP on 8080, no gate. It worked only behind an edge. With the edges retired, it is no longer an option. |
+| `tls: wildcard` alone | The deployer hands over the platform certificate. At run time the library turns on TLS on 443 (`certificate_reload: restart`), the gate on 8080 and 443, CORS, 421 for a TLS request to another name, and a 5 s shutdown delay. This was the step while an edge still owned the name; now `ingress: direct` is the only mode. |
 | `tls: wildcard` and `ingress: direct` | The cutover: qits-dns points the name at the service. Nothing changes inside it. |
 
 **The gate** accepts a `qits-platform` JWT, a `qits_tok_` (as a bearer or a Basic password,
@@ -357,7 +357,7 @@ before. Without a credential only `/network-access/q/health/*` answers, and the 
 caller holds a `qits:system` JWT.
 
 **No anonymous path; session paths for swagger-ui.** `/network-access/q/swagger-ui` and
-`/network-access/q/openapi` open with the `qits-session` cookie alone, as the edge let them. Tunnels
+`/network-access/q/openapi` open with the `qits-session` cookie alone, as the retired edge let them. Tunnels
 that are up do not pass this service: a 401 here stops joins and peer updates, not traffic.
 
 **What the native image resolves.** A native image reads `application.properties` (and
