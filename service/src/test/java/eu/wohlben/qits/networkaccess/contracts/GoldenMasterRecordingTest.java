@@ -8,6 +8,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.node.TextNode;
+import eu.wohlben.qits.eventstream.contracts.PublishedEvents;
 import eu.wohlben.qits.networkaccess.support.Fixtures;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestIdentityAssociation;
@@ -49,6 +50,17 @@ import org.junit.jupiter.api.Test;
  *
  * <p>It <b>compares by default</b> and fails with a unified diff per differing file, including a
  * committed {@code .json} no interaction produces any more; {@code -Dgolden.update=true} rewrites.
+ *
+ * <p><b>Each operation's entry names the events its request published</b> (qits-3410): {@code
+ * "publishes"}, the sorted distinct {@code QitsEvent.name()}s {@link PublishedEvents} saw between
+ * the state being set up and the response being read, so nothing the state itself published
+ * counts. Written only where the list is not empty; {@code "publishesRecorded": true} at the top
+ * says the index carries the key at all. The suite's fake bus ({@link Fixtures#recordEvents()})
+ * hands every event on to the shipped one, which tells its observers before the {@code %test}
+ * enabled check. Every event this service publishes ({@code PeerRegistered}, {@code PeerRevoked})
+ * is published on the request's thread before it answers; the only other publishers are the
+ * {@code UserDeleted} and {@code TargetDeleted} listeners, which no recorded call triggers, so
+ * nothing is excluded.
  */
 @QuarkusTest
 @TestSecurity(user = ProviderStates.OPERATOR, roles = "qits:admin")
@@ -227,6 +239,9 @@ class GoldenMasterRecordingTest {
 
   @Inject TestIdentityAssociation identities;
 
+  /** The bus's test observer: which events one recorded request published (qits-3410). */
+  @Inject PublishedEvents published;
+
   @BeforeEach
   void quietBus() {
     // A write's event goes nowhere: the recording is about the answer.
@@ -247,16 +262,24 @@ class GoldenMasterRecordingTest {
       String slug = ProviderStates.slug(interaction.state());
       ProviderStates.Setup setup = states.setUp(interaction.state());
       Recorded recorded;
-      if (GATEWAY_CALLS.contains(interaction.operationId())) {
-        var operator = identities.getTestIdentity();
-        identities.setTestIdentity(ProviderStates.serviceClient(ProviderStates.GATEWAY));
-        try {
+      List<String> publishes;
+      // The window is this one request: opened after the state is set up, so nothing it published
+      // counts, and closed once the answer is read (record() reads it).
+      published.start();
+      try {
+        if (GATEWAY_CALLS.contains(interaction.operationId())) {
+          var operator = identities.getTestIdentity();
+          identities.setTestIdentity(ProviderStates.serviceClient(ProviderStates.GATEWAY));
+          try {
+            recorded = record(interaction, setup, committed.getOrDefault(slug, Map.of()));
+          } finally {
+            identities.setTestIdentity(operator);
+          }
+        } else {
           recorded = record(interaction, setup, committed.getOrDefault(slug, Map.of()));
-        } finally {
-          identities.setTestIdentity(operator);
         }
-      } else {
-        recorded = record(interaction, setup, committed.getOrDefault(slug, Map.of()));
+      } finally {
+        publishes = published.stop();
       }
       String file = slug + "/" + interaction.operationId() + ".json";
 
@@ -286,6 +309,7 @@ class GoldenMasterRecordingTest {
       frozen.set("instants", strings(recorded.freezer().instantPaths()));
       frozen.set("strings", strings(recorded.freezer().stringPaths()));
       frozen.putNull("listFilteredTo");
+      putPublishes(operation, publishes);
       if (indexOperations
               .computeIfAbsent(slug, k -> new TreeMap<>())
               .put(interaction.operationId(), operation)
@@ -299,6 +323,7 @@ class GoldenMasterRecordingTest {
     ObjectNode index = JsonNodeFactory.instance.objectNode();
     index.put("formatVersion", FORMAT_VERSION);
     index.put("provider", PROVIDER);
+    index.put("publishesRecorded", true);
     ArrayNode stateArray = index.putArray("states");
     indexStates.forEach(
         (slug, state) -> {
@@ -329,6 +354,17 @@ class GoldenMasterRecordingTest {
 
   /** One interaction's frozen answer, its frozen params and what was frozen where. */
   record Recorded(JsonNode body, ObjectNode params, Freezer freezer) {}
+
+  /**
+   * An operation's {@code publishes}: the sorted distinct event names its request published, and
+   * no key at all when there are none. Package-private for {@link GoldenMasterPublishesTest}.
+   */
+  static void putPublishes(ObjectNode operation, List<String> publishes) {
+    List<String> names = List.copyOf(new TreeSet<>(publishes));
+    if (!names.isEmpty()) {
+      operation.set("publishes", strings(names));
+    }
+  }
 
   private static Recorded record(
       Interaction interaction, ProviderStates.Setup setup, Map<String, String> committedParams)

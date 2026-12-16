@@ -1,6 +1,7 @@
 {
   "formatVersion": 1,
   "provider": "qits-network-access",
+  "publishesRecorded": true,
   "states": [
     {
       "name": "a device peer behind a gateway that routes the overlay",
@@ -222,7 +223,10 @@
             ],
             "strings": [],
             "listFilteredTo": null
-          }
+          },
+          "publishes": [
+            "PeerRevoked"
+          ]
         }
       ]
     },
@@ -319,7 +323,10 @@
             "instants": [],
             "strings": [],
             "listFilteredTo": null
-          }
+          },
+          "publishes": [
+            "PeerRegistered"
+          ]
         }
       ]
     },
@@ -351,7 +358,10 @@
             ],
             "strings": [],
             "listFilteredTo": null
-          }
+          },
+          "publishes": [
+            "PeerRegistered"
+          ]
         }
       ]
     },
@@ -382,7 +392,10 @@
             ],
             "strings": [],
             "listFilteredTo": null
-          }
+          },
+          "publishes": [
+            "PeerRegistered"
+          ]
         },
         {
           "operationId": "getCompanion",

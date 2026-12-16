@@ -8,6 +8,9 @@ import eu.wohlben.qits.networkaccess.entity.PeerManagement;
 import eu.wohlben.qits.networkaccess.entity.PeerStatus;
 import eu.wohlben.qits.eventstream.QitsEvent;
 import eu.wohlben.qits.eventstream.QitsEventBus;
+import io.quarkus.arc.Arc;
+import io.quarkus.arc.InjectableBean;
+import io.quarkus.arc.impl.CreationalContextImpl;
 import io.quarkus.test.junit.QuarkusMock;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
@@ -145,23 +148,44 @@ public class Fixtures {
 
   // --- the fake bus ---------------------------------------------------------------------------
 
-  /** Installs a bus that records instead of publishing, for the current test; returns its log. */
+  /**
+   * Installs a bus that records, for the current test, and returns its log. Each event is handed on
+   * to the shipped bus as well (qits-3410), so a {@code PublishObserver} — {@code
+   * GoldenMasterRecordingTest}'s {@code PublishedEvents} — sees what the request published; with
+   * {@code %test.qits.eventstream.enabled=false} that bus tells its observers and returns, so it
+   * goes nowhere further.
+   */
   public static List<QitsEvent> recordEvents() {
     List<QitsEvent> published = Collections.synchronizedList(new ArrayList<>());
+    QitsEventBus shipped = shippedBus();
     QuarkusMock.installMockForType(
         new QitsEventBus() {
           @Override
           public void publish(QitsEvent event) {
             published.add(event);
+            shipped.publish(event);
           }
 
           @Override
           public void publish(QitsEvent event, UUID parentEventId) {
             published.add(event);
+            shipped.publish(event, parentEventId);
           }
         },
         QitsEventBus.class);
     return published;
+  }
+
+  /**
+   * The application-scoped bus itself, read from its context rather than through the client proxy,
+   * which would answer an installed mock (and a second {@link #recordEvents()} in one test would
+   * chain onto the first).
+   */
+  private static QitsEventBus shippedBus() {
+    InjectableBean<QitsEventBus> bean = Arc.container().instance(QitsEventBus.class).getBean();
+    return Arc.container()
+        .getActiveContext(ApplicationScoped.class)
+        .get(bean, new CreationalContextImpl<>(bean));
   }
 
   /** The recorded events of one type. */
