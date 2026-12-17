@@ -18,7 +18,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 /**
- * <b>What this service asks qits-system-service, and why</b> (epic qits-1977): the node join's
+ * <b>What this service asks qits-system-goservice, and why</b> (epic qits-1977): the node join's
  * registration check, {@code checkTargetRegistration} — {@code POST
  * /system/api/targets/{targetId}/registration-check} {@code {subject}} with this service's own
  * {@code qits:system} bearer — answered 200 {@code {targetId, targetName}} in qits-system's state
@@ -33,7 +33,7 @@ import org.junit.jupiter.api.Test;
  * is published: pin it in the root pom as a test dependency, switch {@link #SYSTEM} to {@code
  * GoldenMasters.of}, delete the fixture, and the pact must come out byte-identical.
  *
- * <p>The pact is {@code pacts/qits-network-access-service_qits-system-service.json}; {@code
+ * <p>The pact is {@code pacts/qits-network-access-service_qits-system-goservice.json}; {@code
  * -Dgolden.update=true} rewrites it. {@code @QuarkusTest} because the reactive REST client is built
  * only inside a running application.
  */
@@ -42,7 +42,7 @@ class SystemPactTest {
 
   static final GoldenMasters SYSTEM =
       GoldenMasters.at(
-          "contract-fixtures/qits-system-golden-masters/", "qits-system-service", "qits-system");
+          "contract-fixtures/qits-system-golden-masters/", "qits-system-goservice", "qits-system");
 
   static final String STATE =
       "target 00000000-0000-4000-8000-000000000001 has registration subject"

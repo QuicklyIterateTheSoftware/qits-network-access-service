@@ -27,7 +27,7 @@ artifacts:
 #                        reads of the three durable consumers (PrivateEdgeAnnounced, UserDeleted,
 #                        TargetDeleted), through qits-eventstream (EventstreamPactTest, from the
 #                        library's kit);
-#   qits-system-service  the node join's registration check, checkTargetRegistration
+#   qits-system-goservice  the node join's registration check, checkTargetRegistration
 #                        (contracts/consumer/SystemPactTest).
 # The userflow catalogue (service/src/test/.../stories/**IT), published as @userflows/qits-network-access:
 # the java-service recipe's build-and-test step requires */target/userstories from the verify.
@@ -45,4 +45,4 @@ contracts:
     qits-certificates-service: { packages: [maven] }
     qits-events-service: { packages: [maven] }
     qits-idp-service: { packages: [maven] }
-    qits-system-service: { packages: [maven] }
+    qits-system-goservice: { packages: [maven] }

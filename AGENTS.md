@@ -63,7 +63,7 @@ Every one of these compares by default and fails with a diff; `-Dgolden.update=t
 | `golden-masters/**` | `contracts/GoldenMasterRecordingTest` |
 | `pacts/*_qits-idp-service.json` | `contracts/consumer/IdpPactTest` |
 | `pacts/*_qits-events-service.json` | `EventstreamPactTest` |
-| `pacts/*_qits-system-service.json` | `contracts/consumer/SystemPactTest` (reads a fixture copy of qits-system's recording until its golden masters are published with the state) |
+| `pacts/*_qits-system-goservice.json` | `contracts/consumer/SystemPactTest` (reads a fixture copy of qits-system's recording until its golden masters are published with the state) |
 | `docs/database/networkaccess.md` | `qits database diagram` (below) |
 
 The entity diagram:

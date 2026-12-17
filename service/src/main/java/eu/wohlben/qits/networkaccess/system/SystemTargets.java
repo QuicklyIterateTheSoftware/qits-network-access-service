@@ -20,7 +20,7 @@ import org.eclipse.microprofile.rest.client.inject.RegisterRestClient;
  *
  * <p>The address is {@code qits.network-access.system.url} (scheme, host and port, no path);
  * qits-system serves its own {@code /system/api} segment. The pact is {@code
- * pacts/qits-network-access-service_qits-system-service.json} ({@code SystemPactTest}).
+ * pacts/qits-network-access-service_qits-system-goservice.json} ({@code SystemPactTest}).
  */
 @Path("/system/api")
 @RegisterRestClient(configKey = "qits-system")
