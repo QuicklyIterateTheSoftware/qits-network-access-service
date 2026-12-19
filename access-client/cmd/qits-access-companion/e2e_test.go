@@ -55,8 +55,8 @@ func TestTheCompanionReachesAnInZoneNameThroughARealTunnel(t *testing.T) {
 	}
 	port := listenPort(t, edge)
 	serveDNS(t, edgeNet, edgeAddr, map[string]netip.Addr{
-		"edge.qits.wohlben.eu.":   edgeAddr,
-		"mirror.qits.wohlben.eu.": routedAddr,
+		"edge.qits.wohlben.eu.":     edgeAddr,
+		"registry.qits.wohlben.eu.": routedAddr,
 	})
 	serveEcho(t, edgeNet, netip.AddrPortFrom(edgeAddr, 443))
 	serveEcho(t, edgeNet, netip.AddrPortFrom(routedAddr, 443))
@@ -93,7 +93,7 @@ func TestTheCompanionReachesAnInZoneNameThroughARealTunnel(t *testing.T) {
 	server := httptest.NewServer(proxy)
 	t.Cleanup(server.Close)
 
-	for _, host := range []string{"edge.qits.wohlben.eu", "mirror.qits.wohlben.eu"} {
+	for _, host := range []string{"edge.qits.wohlben.eu", "registry.qits.wohlben.eu"} {
 		echoThrough(t, server.Listener.Addr().String(), host, &logged)
 	}
 

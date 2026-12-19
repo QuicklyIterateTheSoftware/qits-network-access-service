@@ -57,7 +57,7 @@ func newHarness(t *testing.T) (*fakes, *httptest.Server) {
 		"network-access.qits.wohlben.eu": {netip.MustParseAddr("100.96.0.1")},
 		"www.wohlben.eu":                 {netip.MustParseAddr("46.224.171.33")},
 		"dual.qits.wohlben.eu":           {netip.MustParseAddr("46.224.171.33"), netip.MustParseAddr("100.96.0.1")},
-		"mirror.qits.wohlben.eu":         {netip.MustParseAddr("10.231.0.7")},
+		"registry.qits.wohlben.eu":       {netip.MustParseAddr("10.231.0.7")},
 	}}
 	p := &Proxy{
 		PeerID:     "00000000-0000-4000-8000-000000000001",
@@ -216,7 +216,7 @@ func TestAnIPLiteralIsRoutedByTheTunnelNetwork(t *testing.T) {
 
 func TestARoutedNetworkIsDialledThroughTheTunnel(t *testing.T) {
 	f, server := newHarness(t)
-	if status, echoed := connect(t, server, "mirror.qits.wohlben.eu:443"); status != http.StatusOK || echoed != "tunnel:ping" {
+	if status, echoed := connect(t, server, "registry.qits.wohlben.eu:443"); status != http.StatusOK || echoed != "tunnel:ping" {
 		t.Fatalf("status %d, echoed %q", status, echoed)
 	}
 	if status, echoed := connect(t, server, "10.231.3.4:443"); status != http.StatusOK || echoed != "tunnel:ping" {

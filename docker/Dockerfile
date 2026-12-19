@@ -34,7 +34,7 @@ ARG QITS_DOMAIN=wohlben.eu
 
 # --- stage `build`: native-compile ----------------------------------------------------------------
 # The builder JDK MUST be 25: native-image cannot read bytecode newer than its own JDK.
-FROM mirror.qits.${QITS_DOMAIN}/quay/quarkus/ubi9-quarkus-mandrel-builder-image:jdk-25 AS build
+FROM registry.qits.${QITS_DOMAIN}/quay/quarkus/ubi9-quarkus-mandrel-builder-image:jdk-25 AS build
 USER root
 WORKDIR /src
 
@@ -66,7 +66,7 @@ RUN --mount=type=secret,id=qits-client-id \
     export QITS_MAVEN_AUTH_USR="$(cat /run/secrets/qits-client-id 2>/dev/null || true)"; \
     export QITS_MAVEN_AUTH_PSW="$(cat /run/secrets/qits-client-secret 2>/dev/null || true)"; \
     export QITS_MAVEN_REPOSITORY_URL="${QITS_MAVEN_REPOSITORY_URL:-https://registry.qits.$QITS_DOMAIN/artifacts/maven/maven}"; \
-    export QITS_MAVEN_CENTRAL_URL="${QITS_MAVEN_CENTRAL_URL:-https://mirror.qits.$QITS_DOMAIN/mirror/maven/central}"; \
+    export QITS_MAVEN_CENTRAL_URL="${QITS_MAVEN_CENTRAL_URL:-https://registry.qits.$QITS_DOMAIN/artifacts/maven/central}"; \
     for url in "$QITS_MAVEN_REPOSITORY_URL" "$QITS_MAVEN_CENTRAL_URL"; do \
       host=; \
       case "$url" in https://*) host=${url#https://}; host=${host%%/*}; host=${host%:[0-9]*} ;; esac; \
@@ -100,7 +100,7 @@ RUN --mount=type=secret,id=qits-client-id \
 #
 # Go vet and the tests are not run here: `./mvnw verify` runs them (tools/go-qa.sh), and the QA
 # step reports them.
-FROM mirror.qits.${QITS_DOMAIN}/hub/library/golang:1.27 AS access-client
+FROM registry.qits.${QITS_DOMAIN}/hub/library/golang:1.27 AS access-client
 ARG QITS_DOMAIN
 ARG GOPROXY
 ARG GONOSUMDB
@@ -111,15 +111,15 @@ COPY tools/sbom/go.mod tools/sbom/go.sum tools/sbom/
 RUN --mount=type=secret,id=qits-client-id \
     --mount=type=secret,id=qits-client-secret \
     set -eu; \
-    GOPROXY="${GOPROXY:-https://registry.qits.$QITS_DOMAIN/artifacts/go/go,https://mirror.qits.$QITS_DOMAIN/mirror/go/golang,off}"; \
+    GOPROXY="${GOPROXY:-https://registry.qits.$QITS_DOMAIN/artifacts/go/go,https://registry.qits.$QITS_DOMAIN/artifacts/go/golang,off}"; \
     GONOSUMDB="${GONOSUMDB:-qits.$QITS_DOMAIN}"; \
     export GOPROXY GONOSUMDB; \
     id="$(cat /run/secrets/qits-client-id 2>/dev/null || true)"; \
     secret="$(cat /run/secrets/qits-client-secret 2>/dev/null || true)"; \
     if [ -n "$secret" ]; then \
       NETRC=/tmp/qits-netrc; export NETRC; \
-      (umask 077; printf 'machine registry.qits.%s login %s password %s\nmachine mirror.qits.%s login %s password %s\n' \
-        "$QITS_DOMAIN" "$id" "$secret" "$QITS_DOMAIN" "$id" "$secret" > "$NETRC"); \
+      (umask 077; printf 'machine registry.qits.%s login %s password %s\n' \
+        "$QITS_DOMAIN" "$id" "$secret" > "$NETRC"); \
     fi; \
     status=0; \
     (cd access-client && go mod download) && (cd tools/sbom && go mod download) || status=$?; \
@@ -150,7 +150,7 @@ FROM scratch AS sbom
 COPY --from=sbom-go /sbom.json /sbom.json
 
 # --- runtime --------------------------------------------------------------------------------------
-FROM mirror.qits.${QITS_DOMAIN}/redhat/ubi9/ubi-minimal:9.6
+FROM registry.qits.${QITS_DOMAIN}/redhat/ubi9/ubi-minimal:9.6
 WORKDIR /work
 
 # curl, so the container answers the deployer's docker healthcheck. UBI minimal supplies
