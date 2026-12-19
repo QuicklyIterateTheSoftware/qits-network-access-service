@@ -201,6 +201,26 @@ public final class NetworkAccessWire {
    */
   public record EdgePeersDto(String revision, List<EdgePeerDto> peers) {}
 
-  /** Every refusal's body. */
-  public record ErrorBody(String message) {}
+  /**
+   * {@code POST /enrollments} (qits-4229): qits-onboarding registers a DEVICE for {@code
+   * ownerUserId}. {@code management} is {@code MANUAL} (the default when absent) or {@code CLI}.
+   */
+  public record EnrollRequest(
+      String ownerUserId, String name, String publicKey, String management) {}
+
+  /** {@code POST /enrollments/{peerId}/owner} (qits-4229): the enrolled device's new owner. */
+  public record HandOverRequest(String ownerUserId) {}
+
+  /**
+   * Every refusal's body. {@code error}, a machine-readable code, only where a caller must tell two
+   * refusals of one status apart (qits-4229: {@code taken}, {@code no-edge}, {@code
+   * not-enrolled}); absent otherwise.
+   */
+  public record ErrorBody(
+      String message, @JsonInclude(JsonInclude.Include.NON_NULL) String error) {
+
+    public ErrorBody(String message) {
+      this(message, null);
+    }
+  }
 }

@@ -82,4 +82,11 @@ public class NaPeer extends PanacheEntityBase {
    */
   @Column(name = "config_routed_cidrs", columnDefinition = "text")
   public String configRoutedCidrs;
+
+  /**
+   * Whether qits-onboarding registered this device for its owner (qits-4229): only such a peer may
+   * be handed to another owner. False for every peer its owner or a node join registered.
+   */
+  @Column(nullable = false)
+  public boolean enrolled;
 }

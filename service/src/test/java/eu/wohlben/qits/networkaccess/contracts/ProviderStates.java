@@ -48,6 +48,44 @@ public class ProviderStates {
   public static final String A_WORKSTATION_TO_CONNECT =
       "a workstation to connect behind an announced private edge";
 
+  /**
+   * qits-onboarding's first call for a redeemed token (qits-4229): no peers yet behind the
+   * announced edge, so an enrollment registers a device at the lowest free address.
+   */
+  public static final String A_DEVICE_TO_ENROLL = "a device to enroll behind an announced private edge";
+
+  /**
+   * A device qits-onboarding enrolled for {@code ENROLLED_OWNER}, ACTIVE at 100.96.0.10 (qits-4229):
+   * it can be handed to the person who registered, and its name and key are taken.
+   */
+  public static final String AN_ENROLLED_DEVICE =
+      "an enrolled device peer behind an announced private edge";
+
+  /** No edge has reported itself: an enrollment is 503 {@code no-edge}, a retry later succeeds. */
+  public static final String NO_EDGE_YET = "no private edge has reported itself";
+
+  /**
+   * The store of {@link #AN_ENROLLED_DEVICE}, asked by a service client other than qits-onboarding:
+   * every enrollment door refuses it 403. A state of its own, so its refusals are recorded beside
+   * qits-onboarding's answers.
+   */
+  public static final String AN_ENROLLED_DEVICE_FOR_ANOTHER_CLIENT =
+      "an enrolled device peer asked about by a service client other than qits-onboarding";
+
+  /** qits-onboarding's application: the one caller of the enrollment doors (qits-4229). */
+  public static final String ONBOARDING = "qits-onboarding";
+
+  /** A service client other than qits-onboarding's: refused by the enrollment doors. */
+  public static final String ANOTHER_CLIENT = "qits-ci";
+
+  /** The enrolled device's owner at enrollment: the person who minted the token. */
+  public static final String ENROLLED_OWNER = "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f";
+
+  /** The person a hand-over names: the user who registered with the token. */
+  public static final String NEW_OWNER = "8d2e3f4a-5b6c-4d7e-9f80-a1b2c3d4e5f6";
+
+  static final UUID ENROLLED_PEER = UUID.fromString("5b4a3c2d-1e0f-4a9b-8c7d-6e5f4a3b2c1d");
+
   /** Who the recordings call as, and who owns the staged device: the operator's own {@code sub}. */
   public static final String OPERATOR = "operator";
 
@@ -94,6 +132,10 @@ public class ProviderStates {
     states.put(A_TARGET_TO_JOIN, this::aTargetToJoin);
     states.put(A_DEVICE_PEER_BEHIND_THE_GATEWAY, this::aDevicePeerBehindTheGateway);
     states.put(A_WORKSTATION_TO_CONNECT, this::anAnnouncedPrivateEdge);
+    states.put(A_DEVICE_TO_ENROLL, this::aDeviceToEnroll);
+    states.put(AN_ENROLLED_DEVICE, this::anEnrolledDevice);
+    states.put(NO_EDGE_YET, this::noEdgeYet);
+    states.put(AN_ENROLLED_DEVICE_FOR_ANOTHER_CLIENT, this::anEnrolledDevice);
   }
 
   public Set<String> names() {
@@ -174,6 +216,37 @@ public class ProviderStates {
     fixtures.device(DEVICE_PEER, "laptop", Fixtures.key(3), "100.96.0.10", OPERATOR);
     Map<String, String> params = new TreeMap<>();
     params.put("peerId", DEVICE_PEER.toString());
+    return new Setup(Collections.unmodifiableMap(params));
+  }
+
+  /** The edge has reported and holds no peers; {@code ownerUserId} is the device's owner-to-be. */
+  private Setup aDeviceToEnroll() {
+    fixtures.clear();
+    fixtures.edge();
+    Map<String, String> params = new TreeMap<>();
+    params.put("ownerUserId", ENROLLED_OWNER);
+    params.put("publicKey", Fixtures.key(6));
+    return new Setup(Collections.unmodifiableMap(params));
+  }
+
+  /** The enrolled device {@code peerId} named {@code phone}, owned by {@code ownerUserId}. */
+  private Setup anEnrolledDevice() {
+    fixtures.clear();
+    fixtures.edge();
+    fixtures.enrolledDevice(ENROLLED_PEER, "phone", Fixtures.key(6), "100.96.0.10", ENROLLED_OWNER);
+    Map<String, String> params = new TreeMap<>();
+    params.put("ownerUserId", ENROLLED_OWNER);
+    params.put("peerId", ENROLLED_PEER.toString());
+    params.put("publicKey", Fixtures.key(6));
+    return new Setup(Collections.unmodifiableMap(params));
+  }
+
+  /** An empty store: no edge, no peers. */
+  private Setup noEdgeYet() {
+    fixtures.clear();
+    Map<String, String> params = new TreeMap<>();
+    params.put("ownerUserId", ENROLLED_OWNER);
+    params.put("publicKey", Fixtures.key(6));
     return new Setup(Collections.unmodifiableMap(params));
   }
 }

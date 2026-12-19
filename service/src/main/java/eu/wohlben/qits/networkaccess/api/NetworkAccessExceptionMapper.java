@@ -23,7 +23,7 @@ public class NetworkAccessExceptionMapper implements ExceptionMapper<NetworkAcce
         };
     return Response.status(status)
         .type(MediaType.APPLICATION_JSON)
-        .entity(new ErrorBody(refusal.getMessage()))
+        .entity(new ErrorBody(refusal.getMessage(), refusal.code()))
         .build();
   }
 }

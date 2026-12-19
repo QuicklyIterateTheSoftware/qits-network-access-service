@@ -53,6 +53,14 @@
           "cardinality" : "single"
         },
         {
+          "operationId" : "enrollPeer",
+          "method" : "POST",
+          "path" : "/enrollments",
+          "dto" : "eu.wohlben.qits.networkaccess.api.NetworkAccessWire$EdgeDto",
+          "kind" : "schema",
+          "cardinality" : "single"
+        },
+        {
           "operationId" : "getNode",
           "method" : "GET",
           "path" : "/nodes/{targetId}",
@@ -99,6 +107,14 @@
           "dto" : "eu.wohlben.qits.networkaccess.api.NetworkAccessWire$PeerDto",
           "kind" : "returns",
           "cardinality" : "collection"
+        },
+        {
+          "operationId" : "handOverPeer",
+          "method" : "POST",
+          "path" : "/enrollments/{peerId}/owner",
+          "dto" : "eu.wohlben.qits.networkaccess.api.NetworkAccessWire$PeerDto",
+          "kind" : "returns",
+          "cardinality" : "single"
         },
         {
           "operationId" : "joinNode",
@@ -160,7 +176,7 @@
           "type" : "eu.wohlben.qits.networkaccess.api.NetworkAccessWire$TunnelDto",
           "kind" : "assembler",
           "via" : null,
-          "site" : "NodesResource.join(UUID, JoinNodeRequest)"
+          "site" : "EnrollmentsResource.enroll(EnrollRequest)"
         }
       ],
       "operations" : [
@@ -178,6 +194,14 @@
           "path" : "/peers",
           "dto" : "eu.wohlben.qits.networkaccess.api.NetworkAccessWire$PeerDto",
           "kind" : "body",
+          "cardinality" : "single"
+        },
+        {
+          "operationId" : "enrollPeer",
+          "method" : "POST",
+          "path" : "/enrollments",
+          "dto" : "eu.wohlben.qits.networkaccess.api.NetworkAccessWire$EdgeDto",
+          "kind" : "schema",
           "cardinality" : "single"
         },
         {
@@ -235,6 +259,14 @@
           "dto" : "eu.wohlben.qits.networkaccess.api.NetworkAccessWire$PeerDto",
           "kind" : "returns",
           "cardinality" : "collection"
+        },
+        {
+          "operationId" : "handOverPeer",
+          "method" : "POST",
+          "path" : "/enrollments/{peerId}/owner",
+          "dto" : "eu.wohlben.qits.networkaccess.api.NetworkAccessWire$PeerDto",
+          "kind" : "returns",
+          "cardinality" : "single"
         },
         {
           "operationId" : "joinNode",
@@ -311,6 +343,14 @@
           "cardinality" : "single"
         },
         {
+          "operationId" : "enrollPeer",
+          "method" : "POST",
+          "path" : "/enrollments",
+          "dto" : "eu.wohlben.qits.networkaccess.api.NetworkAccessWire$EdgeDto",
+          "kind" : "schema",
+          "cardinality" : "single"
+        },
+        {
           "operationId" : "getNode",
           "method" : "GET",
           "path" : "/nodes/{targetId}",
@@ -363,6 +403,14 @@
           "method" : "GET",
           "path" : "/private-edge",
           "dto" : "eu.wohlben.qits.networkaccess.api.NetworkAccessWire$PrivateEdgeDto",
+          "kind" : "returns",
+          "cardinality" : "single"
+        },
+        {
+          "operationId" : "handOverPeer",
+          "method" : "POST",
+          "path" : "/enrollments/{peerId}/owner",
+          "dto" : "eu.wohlben.qits.networkaccess.api.NetworkAccessWire$PeerDto",
           "kind" : "returns",
           "cardinality" : "single"
         },

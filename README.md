@@ -122,6 +122,9 @@ free again at once.
   (the CLI brings it onto each new config), `MANUAL` for a config a person downloaded (a person
   downloads it again). V4 made every older DEVICE `MANUAL`: nothing stored told a companion from a
   phone. The CLI claims its own device (`POST /peers/{id}/claim`) on its next `up` or `status`.
+- `na_peer.enrolled` (V6, qits-4229) — true for a device qits-onboarding registered for its owner
+  (`POST /enrollments`); only such a device can be handed to another owner
+  (`POST /enrollments/{peerId}/owner`). False for every other peer.
 
 **Which row.** Configs and tunnel answers use the `qits-gateway` row when the gateway has
 reported, however old it is; else the newest row by `announced_at` of another application that
@@ -167,6 +170,8 @@ for a desk or a service, that client's id, which no `UserDeleted` matches (revok
 | `PUT /private-edges/{application}` `{publicKey, publicAddress, listenPort, tunnelAddress, tunnelCidr, dnsAddress, mtu, domain, routedCidrs, reportedAt}` | 204, stored at this server's time (`reportedAt` is only logged); 400 a field missing or wrong; 403 a caller that is not the application's own service client | `qits:system`, as `<env>-<application>` |
 | `DELETE /private-edges/{application}` | 204, the row is deleted and configs render against the next row (the rollback of the gateway cutover deletes `qits-gateway`, so configs render against the next row, or answer 409 when there is none); 400 not a DNS label; 404 no such row | `qits:admin`, `qits:system` |
 | `GET /private-edges/{application}/peers?after=<revision>&wait=25s` | `{revision, peers: [{peerId, kind, name, publicKey, tunnelIp}]}`, the ACTIVE peers by id; with `after` equal to the current revision it waits up to `wait` (at most 30 s) for a change, and the same revision after the wait means none | `qits:system` |
+| `POST /enrollments` `{ownerUserId, name, publicKey, management?}` | 201, the new ACTIVE DEVICE's tunnel answer (as `/peers/{id}/tunnel`), owned by `ownerUserId`, marked `enrolled`, `createdBy` qits-onboarding's client; `management` `MANUAL` (the default) or `CLI`; the same validation, uniqueness, allocation and `PeerRegistered` as `POST /peers`; 400 bad owner/name/key/management; 409 `{"error":"taken"}` duplicate key, name, or full pool; 503 `{"error":"no-edge"}` no edge has reported yet (retry); 403 any other caller | `qits:system`, as qits-onboarding's own client (`<env>-qits-onboarding`, `qits.network-access.onboarding-application`), no `act` claim |
+| `POST /enrollments/{peerId}/owner` `{ownerUserId}` | 200, the peer now owned by `ownerUserId` (logged at INFO, old and new owner; no event); idempotent; 409 `{"error":"not-enrolled"}` for anything but an ACTIVE `enrolled` DEVICE (an unknown id included), `{"error":"taken"}` when the new owner already has an active peer of that name; 400 bad owner; 403 any other caller | as `POST /enrollments` |
 
 - **read**: `qits:admin`, `qits:admin-agent`, `qits:desk-admin`, `qits:desk`, `qits:agent`,
   `qits:system`. A config holds no secret, so it is a read.

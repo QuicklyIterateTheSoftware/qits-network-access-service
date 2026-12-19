@@ -19,13 +19,34 @@ public class NetworkAccessException extends RuntimeException {
 
   private final Kind kind;
 
+  private final String code;
+
   public NetworkAccessException(Kind kind, String message) {
+    this(kind, null, message);
+  }
+
+  /**
+   * A refusal with a machine-readable {@code code} beside its message (qits-4229), for a caller
+   * that must tell two refusals of one status apart; null for none.
+   */
+  public NetworkAccessException(Kind kind, String code, String message) {
     super(message);
     this.kind = kind;
+    this.code = code;
   }
 
   public Kind kind() {
     return kind;
+  }
+
+  /** The machine-readable code, or null. */
+  public String code() {
+    return code;
+  }
+
+  /** The same refusal, carrying {@code code}. */
+  public NetworkAccessException withCode(String code) {
+    return new NetworkAccessException(kind, code, getMessage());
   }
 
   public static NetworkAccessException badRequest(String message) {

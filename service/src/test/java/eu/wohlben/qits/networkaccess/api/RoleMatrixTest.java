@@ -88,6 +88,18 @@ class RoleMatrixTest {
         .statusCode(401);
     given().get(API + "/private-edges/qits-gateway/peers").then().statusCode(401);
     given().delete(API + "/private-edges/qits-gateway").then().statusCode(401);
+    given()
+        .contentType(ContentType.JSON)
+        .body(Map.of("ownerUserId", "someone", "name", "x", "publicKey", Fixtures.key(9)))
+        .post(API + "/enrollments")
+        .then()
+        .statusCode(401);
+    given()
+        .contentType(ContentType.JSON)
+        .body(Map.of("ownerUserId", "someone"))
+        .post(API + "/enrollments/" + PEER + "/owner")
+        .then()
+        .statusCode(401);
   }
 
   @Test
@@ -116,6 +128,12 @@ class RoleMatrixTest {
         .then()
         .statusCode(403);
     given().delete(API + "/private-edges/qits-edge-private").then().statusCode(403);
+    given()
+        .contentType(ContentType.JSON)
+        .body(Map.of("ownerUserId", "someone", "name", "x", "publicKey", Fixtures.key(9)))
+        .post(API + "/enrollments")
+        .then()
+        .statusCode(403);
   }
 
   @Test

@@ -32,6 +32,8 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
       NetworkAccessWire.EdgePeerDto.class,
       NetworkAccessWire.EdgePeersDto.class,
       NetworkAccessWire.CompanionDto.class,
+      NetworkAccessWire.EnrollRequest.class,
+      NetworkAccessWire.HandOverRequest.class,
       NetworkAccessWire.ErrorBody.class,
       PeerRegistered.class,
       PeerRevoked.class,

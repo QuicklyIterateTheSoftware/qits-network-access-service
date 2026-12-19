@@ -38,7 +38,8 @@ import org.junit.jupiter.api.Test;
  *
  * <p>For each (state, operation) pair in {@link #INTERACTIONS} it runs the state ({@link
  * ProviderStates}), calls the operation as the operator holding {@code qits:admin} (the gateway's
- * two APIs as the gateway's own service client, {@link #GATEWAY_CALLS}), freezes ids and
+ * two APIs as the gateway's own service client, {@link #GATEWAY_CALLS}; the enrollment doors as the
+ * client {@link Interaction#caller()} names), freezes ids and
  * instants ({@link Freezer}) and renders {@code golden-masters/<state-slug>/<operationId>.json}; then
  * {@code golden-masters/index.json} (format version 1). A {@code text/plain} answer (either
  * config) is recorded as one JSON string, as qits-system records its install script, and so is the
@@ -72,9 +73,35 @@ class GoldenMasterRecordingTest {
 
   static final String API = "/network-access/api";
 
-  /** One recorded interaction; {@code body} is the JSON request body sent, or null for none. */
+  /**
+   * One recorded interaction; {@code body} is the JSON request body sent, or null for none. {@code
+   * caller} is the application whose own service client calls it, or null for the operator (the
+   * gateway's calls aside, {@link #GATEWAY_CALLS}).
+   */
   record Interaction(
-      String state, String operationId, String method, String path, String body, int status) {}
+      String state,
+      String operationId,
+      String method,
+      String path,
+      String body,
+      int status,
+      String caller) {
+
+    Interaction(
+        String state, String operationId, String method, String path, String body, int status) {
+      this(state, operationId, method, path, body, status, null);
+    }
+  }
+
+  private static final String ENROLL_BODY =
+      "{\"ownerUserId\":\""
+          + ProviderStates.ENROLLED_OWNER
+          + "\",\"name\":\"phone\",\"publicKey\":\""
+          + Fixtures.key(6)
+          + "\"}";
+
+  private static final String HAND_OVER_BODY =
+      "{\"ownerUserId\":\"" + ProviderStates.NEW_OWNER + "\"}";
 
   static final List<Interaction> INTERACTIONS =
       List.of(
@@ -226,7 +253,64 @@ class GoldenMasterRecordingTest {
               "GET",
               API + "/nodes/{targetId}/tunnel",
               null,
-              200));
+              200),
+          // The enrollment doors (qits-4229), as qits-onboarding's own client.
+          new Interaction(
+              ProviderStates.A_DEVICE_TO_ENROLL,
+              "enrollPeer",
+              "POST",
+              API + "/enrollments",
+              ENROLL_BODY,
+              201,
+              ProviderStates.ONBOARDING),
+          new Interaction(
+              ProviderStates.AN_ENROLLED_DEVICE,
+              "enrollPeer",
+              "POST",
+              API + "/enrollments",
+              ENROLL_BODY,
+              409,
+              ProviderStates.ONBOARDING),
+          new Interaction(
+              ProviderStates.NO_EDGE_YET,
+              "enrollPeer",
+              "POST",
+              API + "/enrollments",
+              ENROLL_BODY,
+              503,
+              ProviderStates.ONBOARDING),
+          new Interaction(
+              ProviderStates.AN_ENROLLED_DEVICE,
+              "handOverPeer",
+              "POST",
+              API + "/enrollments/{peerId}/owner",
+              HAND_OVER_BODY,
+              200,
+              ProviderStates.ONBOARDING),
+          new Interaction(
+              ProviderStates.A_DEVICE_PEER,
+              "handOverPeer",
+              "POST",
+              API + "/enrollments/{peerId}/owner",
+              HAND_OVER_BODY,
+              409,
+              ProviderStates.ONBOARDING),
+          new Interaction(
+              ProviderStates.AN_ENROLLED_DEVICE_FOR_ANOTHER_CLIENT,
+              "enrollPeer",
+              "POST",
+              API + "/enrollments",
+              ENROLL_BODY,
+              403,
+              ProviderStates.ANOTHER_CLIENT),
+          new Interaction(
+              ProviderStates.AN_ENROLLED_DEVICE_FOR_ANOTHER_CLIENT,
+              "handOverPeer",
+              "POST",
+              API + "/enrollments/{peerId}/owner",
+              HAND_OVER_BODY,
+              403,
+              ProviderStates.ANOTHER_CLIENT));
 
   private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -267,9 +351,13 @@ class GoldenMasterRecordingTest {
       // counts, and closed once the answer is read (record() reads it).
       published.start();
       try {
-        if (GATEWAY_CALLS.contains(interaction.operationId())) {
+        String client =
+            interaction.caller() != null
+                ? interaction.caller()
+                : GATEWAY_CALLS.contains(interaction.operationId()) ? ProviderStates.GATEWAY : null;
+        if (client != null) {
           var operator = identities.getTestIdentity();
-          identities.setTestIdentity(ProviderStates.serviceClient(ProviderStates.GATEWAY));
+          identities.setTestIdentity(ProviderStates.serviceClient(client));
           try {
             recorded = record(interaction, setup, committed.getOrDefault(slug, Map.of()));
           } finally {

@@ -34,7 +34,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
  *
  * <p>Each interaction runs over real HTTP as an operator holding {@code qits:admin}; the gateway's
  * (consumer {@value #GATEWAY_CONSUMER}) as the gateway's own service client, the one caller its
- * report API admits. Every {@code
+ * report API admits; qits-onboarding's ({@value #ONBOARDING_CONSUMER}) as its own service client,
+ * the one caller of the enrollment doors. Every {@code
  * @State} method delegates to {@link ProviderStates}; {@link #target} fails an unknown state, and an
  * interaction without {@code comments.references.qits-call} or {@code qits-trigger}.
  */
@@ -55,6 +56,12 @@ class ConsumerPactVerificationTest {
   /** The gateway's repository name, as its pact names the consumer. */
   static final String GATEWAY_CONSUMER = "qits-gateway-service";
 
+  /**
+   * qits-onboarding's repository name, as its pact names the consumer: its interactions run as its
+   * own service client, the one caller the enrollment doors admit (qits-4229).
+   */
+  static final String ONBOARDING_CONSUMER = "qits-onboarding-goservice";
+
   @Inject ProviderStates states;
 
   @Inject TestIdentityAssociation identities;
@@ -70,6 +77,9 @@ class ConsumerPactVerificationTest {
     String consumer = pact.getConsumer().getName();
     if (GATEWAY_CONSUMER.equals(consumer)) {
       identities.setTestIdentity(ProviderStates.serviceClient(ProviderStates.GATEWAY));
+    }
+    if (ONBOARDING_CONSUMER.equals(consumer)) {
+      identities.setTestIdentity(ProviderStates.serviceClient(ProviderStates.ONBOARDING));
     }
     for (ProviderState state : interaction.getProviderStates()) {
       if (!states.names().contains(state.getName())) {
@@ -137,5 +147,25 @@ class ConsumerPactVerificationTest {
   @State(ProviderStates.A_WORKSTATION_TO_CONNECT)
   Map<String, String> aWorkstationToConnect() {
     return states.params(ProviderStates.A_WORKSTATION_TO_CONNECT);
+  }
+
+  @State(ProviderStates.A_DEVICE_TO_ENROLL)
+  Map<String, String> aDeviceToEnroll() {
+    return states.params(ProviderStates.A_DEVICE_TO_ENROLL);
+  }
+
+  @State(ProviderStates.AN_ENROLLED_DEVICE)
+  Map<String, String> anEnrolledDevice() {
+    return states.params(ProviderStates.AN_ENROLLED_DEVICE);
+  }
+
+  @State(ProviderStates.NO_EDGE_YET)
+  Map<String, String> noEdgeYet() {
+    return states.params(ProviderStates.NO_EDGE_YET);
+  }
+
+  @State(ProviderStates.AN_ENROLLED_DEVICE_FOR_ANOTHER_CLIENT)
+  Map<String, String> anEnrolledDeviceForAnotherClient() {
+    return states.params(ProviderStates.AN_ENROLLED_DEVICE_FOR_ANOTHER_CLIENT);
   }
 }

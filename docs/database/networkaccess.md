@@ -19,6 +19,7 @@ erDiagram
     text config_routed_cidrs
     instant created_at "not null"
     text created_by "not null"
+    boolean enrolled "not null"
     text kind "not null"
     text management "not null"
     text name "not null"

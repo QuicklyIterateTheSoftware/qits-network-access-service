@@ -8,7 +8,6 @@ import eu.wohlben.qits.networkaccess.control.PeerChanges;
 import eu.wohlben.qits.networkaccess.control.PeerRegistry;
 import eu.wohlben.qits.networkaccess.control.PeerValidation;
 import eu.wohlben.qits.networkaccess.control.PrivateEdges;
-import eu.wohlben.qits.auth.WorkloadPrincipal;
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
@@ -23,14 +22,9 @@ import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
-import org.eclipse.microprofile.jwt.JsonWebToken;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import java.time.Duration;
-import java.util.HashMap;
-import java.util.LinkedHashSet;
-import java.util.Map;
-import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.jboss.logging.Logger;
@@ -43,9 +37,9 @@ import org.jboss.logging.Logger;
  *
  * <p><b>A report speaks for its own application only.</b> The caller must be that application's
  * own service client: token subject {@code <environment>-<application>}, read with qits-auth-core's
- * {@link WorkloadPrincipal} as {@code application:<application>}. The application comes from the
- * path, so there is no list of clients to configure. Another {@code qits:system} caller, and any
- * exchanged token ({@code act} claim), is 403.
+ * {@code WorkloadPrincipal} as {@code application:<application>} ({@link ServiceClients}). The
+ * application comes from the path, so there is no list of clients to configure. Another {@code
+ * qits:system} caller, and any exchanged token ({@code act} claim), is 403.
  *
  * <p><b>The delete</b> removes an edge's row: the rollback of the gateway cutover deletes the
  * {@code qits-gateway} row, so configs render against the next row, if any. {@code qits:admin}
@@ -144,22 +138,7 @@ public class PrivateEdgesResource {
 
   /** Whether the caller is {@code application}'s own service client, acting for no one else. */
   private boolean reportsForItself(String application) {
-    Map<String, Object> claims = new HashMap<>();
-    Set<String> groups = new LinkedHashSet<>(identity.getRoles());
-    if (identity.getPrincipal() instanceof JsonWebToken jwt) {
-      if (jwt.containsClaim("act")) {
-        return false;
-      }
-      for (String name : jwt.getClaimNames()) {
-        claims.put(name, jwt.getClaim(name));
-      }
-      if (jwt.getGroups() != null) {
-        groups.addAll(jwt.getGroups());
-      }
-    }
-    claims.putIfAbsent("sub", Callers.subject(identity));
-    claims.put("groups", groups);
-    return application.equals(WorkloadPrincipal.fromClaims(claims, environment).application());
+    return ServiceClients.isOwnClient(identity, environment, application);
   }
 
   @GET

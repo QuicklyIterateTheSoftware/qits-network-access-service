@@ -16,6 +16,12 @@ public final class PeerValidation {
 
   static final Pattern NAME = Pattern.compile("^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$");
 
+  /**
+   * An owner: a token's {@code sub} — an idp user id (a UUID) for a person, a client id for a desk
+   * or a service. Printable, no blanks, at most 128.
+   */
+  static final Pattern OWNER = Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._:@-]{0,127}$");
+
   private PeerValidation() {}
 
   /** Whether {@code name} is a DNS label, without refusing it. */
@@ -30,6 +36,15 @@ public final class PeerValidation {
           "name must be a DNS label: lower-case letters, digits and inner dashes, at most 63");
     }
     return name;
+  }
+
+  /** The owner's id, or a 400 naming the rule (qits-4229: an owner a caller names). */
+  public static String owner(String owner) {
+    if (owner == null || !OWNER.matcher(owner).matches()) {
+      throw NetworkAccessException.badRequest(
+          "ownerUserId must be a user or client id: letters, digits and . _ : @ -, at most 128");
+    }
+    return owner;
   }
 
   /** The public key, or a 400 that never echoes it. */

@@ -114,6 +114,18 @@ public class Fixtures {
     return peer;
   }
 
+  /**
+   * An ACTIVE device qits-onboarding enrolled for {@code owner} (qits-4229), inserted directly (no
+   * event).
+   */
+  @Transactional
+  public NaPeer enrolledDevice(UUID id, String name, String key, String tunnelIp, String owner) {
+    NaPeer peer = device(id, name, key, tunnelIp, owner);
+    peer.createdBy = "dev-qits-onboarding";
+    peer.enrolled = true;
+    return peer;
+  }
+
   /** A node that joined, with its ACTIVE NODE peer, inserted directly (no event). */
   @Transactional
   public NaPeer node(UUID targetId, String name, UUID peerId, String key, String tunnelIp) {

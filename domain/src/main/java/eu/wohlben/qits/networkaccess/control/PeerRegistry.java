@@ -49,6 +49,12 @@ public class PeerRegistry {
   static final String DUPLICATE_KEY = "an active peer already holds this publicKey";
   static final String DUPLICATE_NAME = "you already have an active peer of this name";
 
+  /** The code of a 409 for a name, key or address already taken (qits-4229). */
+  public static final String TAKEN = "taken";
+
+  /** The code of a hand-over's 409 for a peer that is no ACTIVE enrolled device (qits-4229). */
+  public static final String NOT_ENROLLED = "not-enrolled";
+
   /** The partial unique indexes of V1, by what a violation of each means. */
   private static final Map<String, String> REFUSALS =
       Map.of(
@@ -213,6 +219,21 @@ public class PeerRegistry {
    */
   public NaPeer registerDevice(
       String name, String publicKey, PeerManagement management, String owner, String caller) {
+    return registerDevice(name, publicKey, management, owner, caller, false);
+  }
+
+  /**
+   * {@link #registerDevice(String, String, PeerManagement, String, String)}, marked {@code
+   * enrolled} when qits-onboarding registers it for {@code owner} (qits-4229): the same
+   * validation, uniqueness, allocation and {@link PeerRegistered}.
+   */
+  public NaPeer registerDevice(
+      String name,
+      String publicKey,
+      PeerManagement management,
+      String owner,
+      String caller,
+      boolean enrolled) {
     String validName = PeerValidation.name(name);
     String validKey = PeerValidation.publicKey(publicKey);
     if (management == PeerManagement.PLATFORM) {
@@ -224,8 +245,15 @@ public class PeerRegistry {
         NaPeer peer =
             QuarkusTransaction.requiringNew()
                 .call(
-                    () -> insertDevice(validName, validKey, management, owner, ownerName, caller));
-        LOG.infof("%s registered the device peer %s as %s", caller, peer.id, peer.tunnelIp);
+                    () ->
+                        insertDevice(
+                            validName, validKey, management, owner, ownerName, caller, enrolled));
+        LOG.infof(
+            "%s %s the device peer %s as %s",
+            caller,
+            enrolled ? "enrolled" : "registered",
+            peer.id,
+            peer.tunnelIp);
         return peer;
       } catch (RuntimeException e) {
         String constraint = violatedConstraint(e);
@@ -249,7 +277,8 @@ public class PeerRegistry {
       PeerManagement management,
       String owner,
       String ownerName,
-      String caller) {
+      String caller,
+      boolean enrolled) {
     if (NaPeer.count("publicKey = ?1 and status = ?2", publicKey, PeerStatus.ACTIVE) > 0) {
       throw NetworkAccessException.conflict(DUPLICATE_KEY);
     }
@@ -269,6 +298,7 @@ public class PeerRegistry {
     peer.status = PeerStatus.ACTIVE;
     peer.createdAt = now();
     peer.createdBy = caller;
+    peer.enrolled = enrolled;
     peer.persist();
     NaPeer.flush();
     bus.publish(registered(peer, ownerName, null));
@@ -297,6 +327,47 @@ public class PeerRegistry {
       peer.management = PeerManagement.CLI;
       LOG.infof("%s claimed the device peer %s as a CLI connection", caller, peer.id);
     }
+    return peer;
+  }
+
+  /**
+   * Hands an enrolled device to {@code owner} (qits-4229): qits-onboarding enrolled it for one
+   * owner, and the person who redeemed the token has since registered at qits-idp. Only an ACTIVE
+   * DEVICE with {@code enrolled} qualifies; anything else, an unknown id included, is a 409, so the
+   * caller stops retrying. Idempotent on the same owner. A new owner already holding an ACTIVE peer
+   * of this name is a 409 too. Publishes no event: the edge's peer set does not carry the owner.
+   */
+  @Transactional
+  public NaPeer handOver(UUID id, String owner, String caller) {
+    String validOwner = PeerValidation.owner(owner);
+    NaPeer peer = NaPeer.findById(id);
+    if (peer == null
+        || peer.kind != PeerKind.DEVICE
+        || peer.status != PeerStatus.ACTIVE
+        || !peer.enrolled) {
+      throw new NetworkAccessException(
+          NetworkAccessException.Kind.CONFLICT,
+          NOT_ENROLLED,
+          "only an active device qits-onboarding enrolled can be handed over");
+    }
+    if (validOwner.equals(peer.ownerUserId)) {
+      return peer;
+    }
+    if (NaPeer.count(
+            "ownerUserId = ?1 and name = ?2 and status = ?3 and id <> ?4",
+            validOwner,
+            peer.name,
+            PeerStatus.ACTIVE,
+            peer.id)
+        > 0) {
+      throw new NetworkAccessException(
+          NetworkAccessException.Kind.CONFLICT,
+          TAKEN,
+          "the new owner already has an active peer of this name");
+    }
+    String previous = peer.ownerUserId;
+    peer.ownerUserId = validOwner;
+    LOG.infof("%s handed the device peer %s from %s to %s", caller, peer.id, previous, validOwner);
     return peer;
   }
 
