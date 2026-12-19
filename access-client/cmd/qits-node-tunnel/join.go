@@ -142,7 +142,29 @@ func (j *joiner) join(args []string, env func(string) string) int {
 	if *name == "" {
 		*name = j.shortHostname()
 	}
-	// Before anything is registered: a peer nobody can bring up would only hold an address.
+	if code := j.preflight(); code != exitJoined {
+		return code
+	}
+	public, code := j.nodeKey()
+	if code != exitJoined {
+		return code
+	}
+
+	answer, code := j.post(endpoint, token, joinRequest{Name: *name, PublicKey: public})
+	if code != exitJoined {
+		return code
+	}
+	if code := j.install(answer); code != exitJoined {
+		return code
+	}
+	fmt.Fprintf(j.stdout, "joined the private network as %s (peer %s), via %s:%d\n",
+		answer.TunnelIP, answer.PeerID, answer.Edge.PublicAddress, answer.Edge.ListenPort)
+	return exitJoined
+}
+
+// preflight runs before anything is registered: a peer nobody can bring up would only hold an
+// address. Shared by join and redeem.
+func (j *joiner) preflight() int {
 	if !j.systemd() {
 		message := "this host does not run systemd, so qits-node-tunnel cannot keep the tunnel up"
 		if j.isWSL() {
@@ -155,25 +177,30 @@ func (j *joiner) join(args []string, env func(string) string) int {
 		fmt.Fprintf(j.stderr, "qits-node-tunnel: this host has no usable /dev/net/tun (%s), so the tunnel cannot come up; nothing was registered. An LXC container needs the tun device passed through (lxc.cgroup2.devices.allow: c 10:200 rwm and lxc.mount.entry: /dev/net dev/net none bind,create=dir).\n", err)
 		return exitNoTun
 	}
+	return exitJoined
+}
 
+// nodeKey makes this node's WireGuard key, or keeps the one already in the state dir, and
+// returns its public half.
+func (j *joiner) nodeKey() (string, int) {
 	private, created, err := keys.LoadOrCreate(filepath.Join(j.dir, "private.key"))
 	if err != nil {
 		fmt.Fprintln(j.stderr, "the node's key:", err)
-		return exitFailed
+		return "", exitFailed
 	}
 	public, err := private.Public()
 	if err != nil {
 		fmt.Fprintln(j.stderr, err)
-		return exitFailed
+		return "", exitFailed
 	}
 	if created {
 		fmt.Fprintf(j.stdout, "generated this node's key in %s\n", filepath.Join(j.dir, "private.key"))
 	}
+	return public.Base64(), exitJoined
+}
 
-	answer, code := j.post(endpoint, token, joinRequest{Name: *name, PublicKey: public.Base64()})
-	if code != exitJoined {
-		return code
-	}
+// install keeps the tunnel answer and installs, enables and starts (or restarts) the unit.
+func (j *joiner) install(answer tunnel.Tunnel) int {
 	if err := tunnel.Save(filepath.Join(j.dir, "tunnel.json"), answer); err != nil {
 		fmt.Fprintln(j.stderr, "keep the tunnel answer:", err)
 		return exitFailed
@@ -198,8 +225,6 @@ func (j *joiner) join(args []string, env func(string) string) int {
 			return exitFailed
 		}
 	}
-	fmt.Fprintf(j.stdout, "joined the private network as %s (peer %s), via %s:%d\n",
-		answer.TunnelIP, answer.PeerID, answer.Edge.PublicAddress, answer.Edge.ListenPort)
 	return exitJoined
 }
 

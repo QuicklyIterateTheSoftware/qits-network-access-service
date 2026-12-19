@@ -24,51 +24,25 @@ The application is `qits-network-access` (wire alias `dev-qits-network-access`),
 
 `exposure: private` in `.config/qits/deployments.yml` since qits-2740 (umbrella qits-2737; Firefox
 breaks on mixed public and private hosts, qits-2736). The owner reversed the earlier ruling that this
-service must survive a private-edge fault (2026-11-28): until qits-2749 (onboarding) ships, a device
-or a node with no tunnel yet joins by hand, below. Every door still takes a bearer; there is no
+service must survive a private-edge fault (2026-11-28): a device
+or a node with no tunnel yet joins through qits-onboarding, below. Every door still takes a bearer; there is no
 anonymous door (`/network-access/q/health` is the platform's own).
 
-## Joining by hand
+## Joining without a tunnel
 
-For a device or a node with no tunnel yet, until qits-2749 replaces this path:
+A device or a node with no tunnel yet joins through qits-onboarding (qits-2749), whose public side
+is the one door that needs no tunnel. Mint a token on the landing app's Onboarding page, or with
+`qits onboarding tokens mint`, and run the one line it prints, as root on a node:
 
-1. SSH to the platform server, and publish this service on the server's loopback with a throwaway
-   container on the attachable `qits-private` overlay (`<env>` is `dev` on this estate; the
-   service listens on Quarkus' default 8080):
+    curl -fsSL https://public.qits.<domain>/onboarding | sh
 
-       docker run --rm -d --name na-join --network qits-private -p 127.0.0.1:18080:8080 \
-         alpine/socat TCP-LISTEN:8080,fork,reuseaddr TCP:<env>-qits-network-access:8080
-
-2. On the joining machine, forward that port: `ssh -N -L 18080:127.0.0.1:18080 <server>`.
-
-3. A **workstation** runs `qits network-access up --network-access-url http://127.0.0.1:18080`
-   (or sets `QITS_NETWORK_ACCESS_URL`); the CLI takes an `http` URL as given. The CLI must already
-   be signed in: qits-idp is private too, so `qits login` cannot reach it from a machine with no
-   tunnel. A device with no tunnel and no sign-in is registered from a device that is connected,
-   on the page (below; the key is made in the browser). Its config is downloaded there, or printed
-   with `qits network-access config --peer <id>`, and copied over.
-
-   A **node** follows qits-system-service's README
-   ["Installing a target without a tunnel"](https://github.com/QuicklyIterateTheSoftware/qits-system-service#installing-a-target-without-a-tunnel):
-   its install line also needs `install.sh` from qits-system, so it forwards both services' own
-   TLS ports there (`target-join-system`, `target-join-na`), each with the real certificate,
-   instead of `na-join`.
-
-   If only the join failed (the install line warns and installs the runner without the tunnel),
-   run the helper's join yourself through `na-join`, since the rendered install line carries the
-   public `https` URL (qits-runner-javalib's `InstallScript` renders nothing else):
-
-       curl -fsSL -H "Authorization: Bearer $TOKEN" -o /usr/local/bin/qits-node-tunnel \
-         http://127.0.0.1:18080/network-access/api/nodes/qits-node-tunnel
-       chmod 0755 /usr/local/bin/qits-node-tunnel
-       QITS_SYSTEM_RUNNER_REGISTRATION_TOKEN="$TOKEN" qits-node-tunnel join \
-         --url http://127.0.0.1:18080/network-access --target <target id> --name <name>
-
-   `$TOKEN` is the target's registration token; the helper accepts `http` (`joinURL` in
-   `access-client/cmd/qits-node-tunnel/join.go`).
-
-4. Once the tunnel is up (`qits network-access status`, or `systemctl status qits-node-tunnel`),
-   `docker rm -f na-join` on the server. From then on every call goes through the tunnel.
+For a node the line downloads this service's `qits-node-tunnel` and runs
+`qits-node-tunnel redeem --url <public base> --name <host>`, with the token in
+`QITS_ONBOARDING_TOKEN` (never an argument). `redeem` is `join` against qits-onboarding's
+`POST <base>/redeem` instead of this service's own door: same key, `tunnel.json` and systemd unit
+(`access-client/cmd/qits-node-tunnel/redeem.go`). When the line does not connect, see
+qits-onboarding-goservice's README, "When nothing connects". A node's own install follows
+qits-system-goservice's README, ["Installing a target"](https://github.com/QuicklyIterateTheSoftware/qits-system-goservice#installing-a-target).
 
 The registry is private as well (qits-2747), so a workstation's Docker daemon cannot pull the
 companion image on its own. `up` therefore downloads nothing when the image is already present, and

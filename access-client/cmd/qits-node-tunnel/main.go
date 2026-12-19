@@ -37,10 +37,13 @@ func run(args []string, env func(string) string, stdout, stderr io.Writer) int {
 		return exitUsage
 	}
 	switch args[0] {
-	case "join":
+	case "join", "redeem":
 		if os.Geteuid() != 0 {
-			fmt.Fprintln(stderr, "qits-node-tunnel join must run as root: it writes /etc and installs a systemd unit")
+			fmt.Fprintf(stderr, "qits-node-tunnel %s must run as root: it writes /etc and installs a systemd unit\n", args[0])
 			return exitUsage
+		}
+		if args[0] == "redeem" {
+			return newJoiner(stdout, stderr).redeem(args[1:], env)
 		}
 		return newJoiner(stdout, stderr).join(args[1:], env)
 	case "up":
@@ -62,6 +65,8 @@ func usage(w io.Writer) {
 	fmt.Fprint(w, `usage:
   qits-node-tunnel join --url <network-access base> --target <target id> [--name <host name>]
       (as root; the registration token in QITS_SYSTEM_RUNNER_REGISTRATION_TOKEN)
+  qits-node-tunnel redeem --url <onboarding public base> [--name <host name>] [--token <token>]
+      (as root; the onboarding token in QITS_ONBOARDING_TOKEN, or --token)
   qits-node-tunnel up
       (the systemd unit's ExecStart: brings up qits0 and runs until SIGTERM)
 `)

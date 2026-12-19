@@ -38,9 +38,9 @@ routes: /network-access
 # answers network-access.qits.<domain> with this service's own address (`ingress: direct`); never
 # write that record by hand.
 #
-# A NEW DEVICE OR NODE WITHOUT A TUNNEL can no longer enroll from the public internet. Until
-# onboarding (qits-2749) exists it joins by hand over SSH to the server: README "Joining by hand",
-# and for a node qits-system-service README "Installing a target without a tunnel".
+# A NEW DEVICE OR NODE WITHOUT A TUNNEL can no longer enroll from the public internet. It joins
+# through qits-onboarding (qits-2749), whose public side needs no tunnel: README "Joining without
+# a tunnel", and for a node qits-system-goservice README "Installing a target".
 #
 # Both databases, qits_network_access and qits_network_access_eventstream, move to the private
 # Postgres, qits-oci-postgresql-private, with their data, verified, at the first deploy that carries
